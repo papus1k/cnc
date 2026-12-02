@@ -1,0 +1,2510 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Симулятор токарного ЧПУ GSK928TCa</title>
+<style>
+:root{
+  --yellow:#e9c41f; --yellow-d:#c9a614; --bezel:#3a3c40; --bezel-d:#2a2b2e;
+  --key:#ececec; --key-d:#bdbdbd; --ink:#222;
+  --lcd-blue:#1d3fd6; --lcd-cyan:#3fe0ff; --lcd-green:#7dff6a; --lcd-yellow:#ffe14d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#8d939b;font-family:Segoe UI,Arial,sans-serif;color:#222}
+body{min-height:100vh;background:linear-gradient(#a8adb4,#7d838b)}
+#app{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center;align-items:flex-start}
+.cab{background:var(--yellow);border-radius:10px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.35), inset 0 0 0 2px var(--yellow-d);position:relative}
+.screw{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#eee,#888);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.screw:after{content:"";position:absolute;left:3px;right:3px;top:6px;height:2px;background:#555}
+#panel{background:var(--bezel);border-radius:8px;padding:14px;box-shadow:inset 0 0 0 3px var(--bezel-d);width:900px}
+#top{display:flex;gap:14px}
+#leftcol{flex:0 0 470px}
+#brand{background:#1f2a6b;color:#fff;display:inline-flex;align-items:center;gap:8px;padding:3px 12px;border-radius:5px 5px 0 0;font-weight:bold;font-size:17px;letter-spacing:1px;border:2px solid #6b7bd6;border-bottom:none}
+#brand .gsk{background:#d8261c;padding:0 6px;border-radius:3px;font-style:italic}
+#brand i{color:#ff9d6b;font-size:14px}
+#lcdFrame{background:#26272a;padding:12px;border-radius:0 8px 8px 8px;box-shadow:inset 0 0 0 2px #111}
+#lcd{background:#000;width:446px;height:300px;position:relative;overflow:hidden;font-family:Consolas,"Lucida Console","Courier New","NSimSun",monospace;font-size:14px;color:#fff;user-select:none;cursor:default}
+#lcd.off{background:#050505}
+#lcd.off > *{visibility:hidden}
+.hdr{background:var(--lcd-blue);height:22px;display:flex;align-items:center;gap:10px;padding:0 6px;white-space:nowrap;overflow:hidden}
+.hdr .m{color:#fff;border:1px solid #9fb0ff;padding:0 3px}
+.hdr .y{color:var(--lcd-yellow)}
+.body{position:absolute;top:22px;left:0;right:0;bottom:44px;padding:3px 6px;overflow:hidden}
+.msg{position:absolute;left:0;right:0;bottom:24px;height:20px;padding:0 6px;line-height:20px;white-space:nowrap;overflow:hidden;color:var(--lcd-yellow)}
+.msg.alarm{color:#fff;background:#b00000}
+.soft{position:absolute;left:0;right:0;bottom:0;height:24px;background:var(--lcd-blue);display:flex;gap:4px;padding:2px 4px}
+.soft div{flex:1;text-align:center;color:#fff;border:1px solid #8ea0ff;line-height:18px;font-weight:bold;cursor:pointer}
+.soft div:hover{background:#3c5cff}
+.soft div.on{background:#fff;color:var(--lcd-blue)}
+.c{color:var(--lcd-cyan)} .g{color:var(--lcd-green)} .yl{color:var(--lcd-yellow)} .w{color:#fff} .r{color:#ff5a5a} .gr{color:#8a8a8a}
+.sel{background:#2a49e8;outline:1px solid #9fb0ff}
+.click{cursor:pointer}
+.click:hover{background:#1b2c8a}
+table.dir{width:100%;border-collapse:collapse}
+table.dir td{padding:1px 2px;border-bottom:1px solid #222;white-space:nowrap}
+table.dir th{color:var(--lcd-green);text-align:left;font-weight:normal;padding:1px 2px}
+.ed{white-space:pre;line-height:17px}
+.ed .ln{padding-left:2px}
+.ed .cur{background:#0f2070}
+.cursor{background:var(--lcd-yellow);color:#000}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+.cgrid .ch{font-size:11px;color:var(--lcd-green);border-bottom:1px solid #333}
+.cgrid .cv{font-family:Consolas,"Courier New",monospace;font-size:25px;line-height:29px;color:#fff;white-space:nowrap}
+.cgrid .cv.cm{color:var(--lcd-cyan)}
+.srow{font-size:11.5px;white-space:nowrap;overflow:hidden;margin-top:2px}
+.zrow{font-size:11px;color:var(--lcd-green);margin:3px 0 2px;display:flex;gap:4px;align-items:center}
+.zrow span{border:1px solid #3a4fd0;color:#fff;padding:0 4px;cursor:pointer;line-height:15px}
+.zrow span:hover{background:#2a49e8}
+.zbox{display:flex;flex-direction:column;gap:4px}
+.zbox button{background:linear-gradient(#f4f4f4,#d0d0d0);border:none;border-radius:4px;padding:4px 8px;font-size:11px;cursor:pointer;box-shadow:0 2px 0 #777;white-space:nowrap}
+.zbox button:active{transform:translateY(2px);box-shadow:none}
+.zbox button.mz{background:linear-gradient(#ffe07a,#e0b520)}
+.atabs{display:flex;gap:4px;margin:-3px -6px 2px;padding:0 6px;height:17px;align-items:center}
+.atabs span[data-apage]{font-size:11px;padding:0 8px;border:1px solid #3a4fd0;color:#9fb0ff;cursor:pointer;line-height:14px}
+.atabs span[data-apage]:hover{background:#1b2c8a}
+.atabs span.on{background:#2a49e8;color:#fff}
+#lcdG{display:block;margin:0 -6px;width:434px;height:204px}
+#lcdGi{position:absolute;left:6px;top:21px;font-size:11.5px;line-height:13px;pointer-events:none;color:#fff}
+.ed2{font-family:"SimSun","NSimSun","Courier New",monospace;font-size:16px;line-height:18.5px;white-space:pre;color:#ffb43c;margin:0 -6px}
+.ed2 .ln2{padding-left:10px;cursor:text}
+.ed2 .cur2{background:#1e5a3e}
+.ed2 .cc{border-bottom:2px solid #ff3a3a;animation:bl 1s steps(1) infinite}
+.hdr .w{font-family:"SimSun","NSimSun","Times New Roman",serif;font-size:15px}
+.big{font-size:30px;line-height:36px;font-family:Consolas,"Courier New",monospace}
+.inp{color:var(--lcd-yellow)}
+.blink{animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.dg{display:inline-block;width:52px;text-align:center;margin:2px;border:1px solid #444;padding:1px 0;font-size:12px}
+.dg.on{background:#1f9f2a;color:#fff}
+/* keypad */
+#keypad{flex:1;background:#2d2e31;border-radius:6px;padding:8px;box-shadow:inset 0 0 0 2px #1b1b1d}
+.kgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.key{position:relative;background:linear-gradient(#f7f7f7,#dcdcdc);border-radius:4px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);font-weight:600;font-size:20px;line-height:1;box-shadow:0 2px 0 #8a8a8a, 0 3px 4px rgba(0,0,0,.5);user-select:none;transition:transform .05s}
+.key:active,.key.down{transform:translateY(2px);box-shadow:0 0 0 #8a8a8a,0 1px 2px rgba(0,0,0,.5)}
+.key small{font-size:10px;font-weight:500;color:#444;margin-top:2px;white-space:nowrap}
+.key .sub{position:absolute;right:4px;bottom:3px;font-size:10px;color:#444;font-weight:500}
+.key .hp{position:absolute;right:3px;top:2px;font-size:8px;color:#666}
+.key.blue{background:linear-gradient(#77b8ef,#4b95d8);color:#123}
+.key.green{background:linear-gradient(#5fcf62,#2f9b35);color:#fff}
+.key.yel{background:linear-gradient(#fff36b,#e2d000)}
+.key .led{position:absolute;left:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#555;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.key .led.on{background:#3cff3c;box-shadow:0 0 6px #3cff3c}
+.key.sym{font-size:17px}
+.key .kic{width:30px;height:19px;fill:none;stroke:#1a1a1a;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.key .kic .f{fill:#1a1a1a;stroke:none}
+.key .kic .t{fill:#1a1a1a;stroke:none;font:bold 11px Arial,sans-serif}
+.key .kic .t.s{font-size:8.5px}
+.key.green .kic{stroke:#fff} .key.green .kic .f,.key.green .kic .t{fill:#fff}
+.key.icon:not(.txt) .kic{width:34px;height:22px}
+#mkeys .key .kic{width:28px;height:18px}
+/* ---- вид клавиш как на фото пульта ---- */
+.key{background:linear-gradient(#ececec,#d3d3d3);font-family:"Bahnschrift","Segoe UI",Arial,sans-serif;color:#1a1a1a;border-radius:3px;box-shadow:0 2px 0 #7d7d7d,0 3px 5px rgba(0,0,0,.55),inset 0 1px 0 #fff}
+.key.num{background:linear-gradient(#ffffff,#ececec)}
+.key .big{position:absolute;left:0;right:0;top:3px;text-align:center;font-size:23px;font-weight:400;line-height:1}
+.key .sub2{position:absolute;right:6px;bottom:3px;font-size:11.5px;font-weight:400;color:#2a2a2a;white-space:nowrap}
+.key .dig{font-size:26px;font-weight:400;line-height:1}
+.key .hp{font-size:7.5px;line-height:7.5px;text-align:center;color:#4a4a4a;right:3px;top:3px}
+.key small{color:#222;font-weight:500}
+.key.blue{background:linear-gradient(#7fc1f0,#5aa6e0);position:relative}
+.key.blue .rs1,.key.blue .rs3{position:absolute;font-size:15px;font-style:italic;letter-spacing:-2px;color:#2a3d55;font-weight:700}
+.key.blue .rs1{top:0;right:12px}.key.blue .rs3{bottom:-1px;left:10px}
+.key.blue .rs2{font-size:12px;color:#2a3d55;letter-spacing:.5px}
+.key.green{background:linear-gradient(#36c552,#1f9b3a);color:#111}
+.key.green .kic{stroke:#111} .key.green .kic .f,.key.green .kic .t{fill:#111}
+.key.yel{background:linear-gradient(#fff04a,#e9d400)}
+.key .kic .t.xs{font-size:8px;font-weight:400}
+.key .kic .t.l{font-size:14px;font-weight:400}
+.key .kic .t{font-weight:400;font-size:12px}
+/* ---- пропорции и подписи как на фото ---- */
+#keypad{padding:10px 9px}
+.kgrid{gap:7px 6px}
+.kgrid .key,.modes .key{height:40px;border-radius:4px}
+.modes{gap:9px;margin:9px 22px 0}
+.key .big{top:2px;font-size:22px;font-weight:300;letter-spacing:.5px}
+.key .dig{font-size:25px;font-weight:300}
+.key .sub2{position:absolute;bottom:2px;font-size:11px;font-weight:300;color:#222;display:flex;line-height:1}
+.key .sub2 i{font-style:normal}
+.key .sub2.sp{left:7px;right:5px;justify-content:space-between}
+.key .sub2.rt{right:6px}
+.key .sub2.ctr{left:0;right:0;justify-content:center}
+.key.txt small,.key.icon small{font-size:10.5px;font-weight:400;margin-top:1px;letter-spacing:.5px}
+.kgrid .key.icon .kic,.modes .key .kic{width:32px;height:20px;stroke-width:1.7}
+#mkeys .key{height:48px;border-radius:4px}
+#mkeys .key .kic{width:32px;height:20px;stroke-width:1.7}
+#mkeys .key small{font-size:10px;letter-spacing:0}
+.key .led{left:4px;top:4px;width:6px;height:6px;background:#1c1c1c;box-shadow:none}
+.key .led.on{background:#39ff3c;box-shadow:0 0 6px #39ff3c}
+.key.blue{justify-content:center}
+.key.blue .rs2{font-size:11.5px;font-weight:400;letter-spacing:.3px;color:#23364f;position:relative;top:1px}
+.key.blue .rs1,.key.blue .rs3{position:absolute;font-size:11px;line-height:11px;font-weight:700;font-style:normal;letter-spacing:-1px;color:#23364f}
+.key.blue .rs1{top:3px;right:9px}.key.blue .rs3{bottom:3px;left:8px}
+.key{background:linear-gradient(#dedede,#c9c9c9)}
+.key.num{background:linear-gradient(#ffffff,#eeeeee)}
+.key .sub2.sp{gap:3px}
+.key .hp{font-size:6.5px;line-height:6.5px}
+.kgrid .key.icon .kic{width:28px;height:18px}
+.key .big,.key .dig{color:#2a2a2a}
+.key:has(.hp) .kic{transform:translateX(-5px)}
+.key .ic{font-size:18px}
+.key.txt{font-size:13px}
+.modes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:8px 20px 0}
+#mkeys{margin-top:14px;background:#2d2e31;border-radius:6px;padding:10px;display:grid;grid-template-columns:34px repeat(7,1fr) 10px repeat(3,1fr) 10px repeat(3,1fr);grid-template-rows:48px 48px;gap:8px 6px;box-shadow:inset 0 0 0 2px #1b1b1d;align-items:center}
+#mkeys .key{height:46px;font-size:13px}
+#mkeys .key small{font-size:9.5px}
+.usb{width:28px;height:40px;background:#111;border-radius:4px;grid-row:1/3;align-self:center}
+/* lower */
+#lower{display:flex;align-items:center;gap:30px;margin-top:16px;padding:4px 10px}
+.estop{width:78px;height:78px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6a5c,#c41b10 60%,#7a0b05);box-shadow:0 6px 0 #222,0 8px 10px rgba(0,0,0,.6);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:11px;text-align:center;transition:transform .1s}
+.estop.pressed{transform:translateY(5px);box-shadow:0 1px 0 #222,0 2px 3px rgba(0,0,0,.6)}
+.rbtn{width:46px;height:46px;border-radius:50%;border:5px solid #bbb;box-shadow:0 3px 5px rgba(0,0,0,.5);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:bold}
+.rbtn.g{background:radial-gradient(circle at 40% 35%,#7de07d,#1e8d25)}
+.rbtn.r{background:radial-gradient(circle at 40% 35%,#ff7b7b,#bf1d1d)}
+.rbtn.lit{box-shadow:0 0 14px #9f9,0 3px 5px rgba(0,0,0,.5)}
+.lbl{font-size:11px;text-align:center;color:#333;margin-top:4px;font-weight:600}
+#mpg{background:#1d1d1f;border-radius:10px;padding:8px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 8px rgba(0,0,0,.5)}
+.knob{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#666,#222);position:relative;cursor:pointer;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:bold;border:2px solid #444}
+.mpgHost{background:linear-gradient(#f0c72a,#d6aa10);border-radius:12px;padding:7px;box-shadow:0 4px 8px rgba(0,0,0,.5),inset 0 0 0 2px #b18c0b;user-select:none;touch-action:none}
+.mpgHost .face{background:#1d1d1f;border-radius:8px;padding:6px 8px;display:flex;gap:8px;align-items:center}
+.rsw{position:relative;width:78px;height:74px;cursor:pointer}
+.rsw .kb{position:absolute;left:39px;top:44px;width:34px;height:34px;margin:-17px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7a7a7a,#151515);border:2px solid #555;transition:transform .12s}
+.rsw .kb:after{content:"";position:absolute;left:50%;top:1px;width:3px;height:12px;margin-left:-1.5px;background:#fff;border-radius:2px}
+.rsw .lb{position:absolute;font-size:10px;color:#aaa;transform:translate(-50%,-50%);white-space:nowrap;padding:0 2px;border-radius:3px}
+.rsw .lb:hover{background:#333}
+.rsw .lb.on{color:#ffd23f;font-weight:bold}
+.rsw .tt{position:absolute;bottom:-2px;left:0;right:0;text-align:center;font-size:9px;color:#999}
+.mwheel{width:104px;height:104px;position:relative;cursor:grab;touch-action:none}
+.mwheel:active{cursor:grabbing}
+.mwheel .rot{width:100%;height:100%;border-radius:50%;padding:6px;background:repeating-conic-gradient(#222 0 1.1deg,#c8c8c8 1.1deg 3.6deg);box-shadow:0 0 0 2px #555}
+.mwheel .disc{width:100%;height:100%;border-radius:50%;position:relative;background:radial-gradient(circle at 45% 38%,#fafafa,#bdbdbd 68%,#8a8a8a);box-shadow:inset 0 0 0 2px #777}
+.mwheel .num{position:absolute;font-size:8px;color:#333;transform:translate(-50%,-50%);font-weight:600}
+.mwheel .grip{position:absolute;left:50%;top:22%;width:18px;height:18px;margin:-9px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#666,#111);box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.mwheel .ptr{position:absolute;left:50%;top:-4px;margin-left:-6px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #e22;z-index:2}
+.mpgStep{display:flex;flex-direction:column;align-items:center;gap:5px;width:78px}
+.mpgStep .key{width:64px;height:50px;color:#1a1a1a}
+.mpgStep .key .kic{width:30px;height:19px}
+.mpgStep .key small{font-size:10.5px}
+.mpgStepVal{font:bold 13px Consolas,monospace;color:#ffd23f;background:#000;border:1px solid #444;border-radius:3px;padding:1px 6px}
+.mpgCap{font-size:9px;color:#bbb;text-align:center;margin-top:2px}
+#wheel{width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,#eee 0 30%,#aaa 31% 34%,#ddd 35% 60%,#888 61% 64%,#ccc 65%);position:relative;cursor:grab;border:3px solid #555}
+#wheel .mark{position:absolute;left:50%;top:4px;width:4px;height:12px;margin-left:-2px;background:#c00;border-radius:2px;transform-origin:2px 39px}
+.mpgl{color:#ccc;font-size:10px;text-align:center}
+/* machine */
+#mach{width:720px;max-width:100%}
+#encl{background:#5d4f1a;border-radius:8px;padding:10px;box-shadow:inset 0 0 0 8px #2a6fd6;position:relative}
+#cv{display:block;width:100%;height:520px;border-radius:4px;background:#2b261c}
+#tools{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+#tools .b{background:#2d2e31;color:#fff;border:none;border-radius:5px;padding:6px 10px;cursor:pointer;font-size:13px}
+#tools .b:hover{background:#4a4c52}
+#tools input{width:56px;padding:4px;border-radius:4px;border:1px solid #888}
+#tools select{padding:4px;border-radius:4px}
+.box{background:rgba(255,255,255,.35);border-radius:6px;padding:6px 8px;display:flex;gap:6px;align-items:center}
+.sticker{position:absolute;right:16px;top:16px;background:#f3f0e0;border:2px solid #2d7c3c;width:150px;font-size:9px;padding:4px;line-height:1.25;color:#222;pointer-events:none;opacity:.92}
+.sticker b{display:block;background:#2d7c3c;color:#fff;margin:-4px -4px 4px;padding:3px;font-size:11px}
+/* help modal */
+#help{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:10}
+#help.show{display:flex}
+#help .card{background:#fff;max-width:980px;max-height:88vh;overflow:auto;border-radius:10px;padding:20px 26px;font-size:14px;line-height:1.45}
+#help h2{margin:0 0 6px}
+#help h3{margin:16px 0 6px;border-bottom:2px solid var(--yellow);padding-bottom:2px}
+#help table{border-collapse:collapse;width:100%}
+#help td{border-bottom:1px solid #ddd;padding:3px 6px;vertical-align:top}
+#help td:first-child{font-family:Consolas,monospace;font-weight:bold;white-space:nowrap;width:1%}
+#help code{background:#f1f1f1;padding:0 3px;border-radius:3px}
+#help .x{float:right;cursor:pointer;font-size:22px}
+.note{background:#fff7d1;border-left:4px solid var(--yellow);padding:6px 10px;margin:8px 0}
+#topbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;background:#2d2e31;color:#fff;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#topbar .b{background:#4a4c52;color:#fff;border:none;border-radius:5px;padding:7px 12px;cursor:pointer;font-size:13px}
+#topbar .b:hover{background:#5d6068}
+#topbar .b.on{background:var(--yellow);color:#222;font-weight:600}
+#topbar .b.lang{background:#2a6fd6}
+#topbar .tl{color:#aaa}
+#app{align-items:flex-start}
+#jogpad{display:flex;gap:18px;align-items:center;justify-content:center;background:#2d2e31;padding:8px;border-radius:8px;margin-top:10px;user-select:none;touch-action:none}
+.jb{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,40px);gap:4px}
+.jb div{background:linear-gradient(#f7f7f7,#d8d8d8);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer;font-size:12px;box-shadow:0 2px 0 #888;color:#222}
+.jb div:active,.jb div.down{transform:translateY(2px);box-shadow:none}
+.jb div.on{background:#ffd23f}
+#joy{width:118px;height:118px;border-radius:50%;background:radial-gradient(circle,#555,#1e1e1e);border:3px solid #777;position:relative;cursor:grab;touch-action:none}
+#joy:before,#joy:after{content:"";position:absolute;background:rgba(255,255,255,.15)}
+#joy:before{left:50%;top:8px;bottom:8px;width:2px;margin-left:-1px}
+#joy:after{top:50%;left:8px;right:8px;height:2px;margin-top:-1px}
+#knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6a5c,#a01008);box-shadow:0 3px 6px rgba(0,0,0,.6);pointer-events:none;z-index:1}
+.jl{color:#ddd;font-size:10px;text-align:center;margin-top:3px}
+#cvwrap{position:relative}
+#autoBind{position:absolute;left:14px;bottom:30px;background:linear-gradient(#3cc35a,#1f8c37);color:#fff;border:2px solid #0f5a20;border-radius:8px;padding:9px 14px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 3px 0 #0b3f17,0 5px 10px rgba(0,0,0,.5);letter-spacing:.5px}
+#autoBind:hover{filter:brightness(1.1)}
+#autoBind:active{transform:translateY(3px);box-shadow:0 0 0 #0b3f17}
+#machReset{position:absolute;left:14px;top:212px;width:96px;background:linear-gradient(#e85a4a,#b52a1c);color:#fff;border:2px solid #6e150c;border-radius:8px;padding:7px 4px;font-weight:bold;font-size:11.5px;cursor:pointer;box-shadow:0 3px 0 #4a0e08,0 5px 10px rgba(0,0,0,.5);letter-spacing:.3px}
+#machReset:hover{filter:brightness(1.1)}
+#machReset:active{transform:translateY(3px);box-shadow:0 0 0 #4a0e08}
+#spdSw{position:absolute;left:14px;top:86px;width:96px;text-align:center;user-select:none;cursor:pointer}
+.sw-dial{position:relative;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#4a4d52 0 34%,#2a2c30 35% 62%,#d8b52a 63% 66%,#2a2c30 67%);box-shadow:0 4px 8px rgba(0,0,0,.6),inset 0 0 0 2px #111}
+.sw-lever{position:absolute;left:50%;top:50%;width:14px;height:44px;margin-left:-7px;margin-top:-38px;border-radius:7px;background:linear-gradient(90deg,#c22,#f55 50%,#b11);transform-origin:7px 38px;transition:transform .18s cubic-bezier(.3,1.6,.6,1);box-shadow:0 2px 4px rgba(0,0,0,.6)}
+.sw-lever:after{content:"";position:absolute;left:1px;top:30px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#eee,#777)}
+.sw-lb{position:absolute;font:bold 10px Segoe UI,Arial;color:#ddd;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 1px 2px #000}
+.sw-lb.on{color:#ffd23f}
+.sw-cap{font:bold 10px Segoe UI,Arial;color:#ddd;margin-top:3px;text-shadow:0 1px 2px #000;letter-spacing:1px}
+/* ---------- Телефоны и планшеты ---------- */
+.key,button,.mwheel,.rsw,#spdSw,.zrow span,.soft div{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#rotHint{display:none;background:#ffd23f;color:#222;font-size:13px;padding:6px 12px;text-align:center}
+#rotHint b{cursor:pointer;margin-left:8px}
+#topbar .sht{display:none}
+@media (max-width:1100px),(max-height:500px){
+  #topbar{padding:4px 6px;gap:4px;font-size:12px}
+  #topbar .lng,#topbar .tl,#topbar .ttl{display:none}
+  #topbar .sht{display:inline}
+  #topbar .b{padding:6px 9px;font-size:12px}
+}
+@media (max-width:760px){
+  #topbar{padding:5px 6px;gap:4px;font-size:12px}
+  #topbar > b{display:none}
+  #topbar .b{padding:6px 8px;font-size:12px}
+  #topbar .tl{display:none}
+  #app{padding:6px;gap:8px}
+  .cab{padding:10px}
+  #tools{gap:5px;font-size:12px}
+  #tools .b{padding:6px 8px;font-size:12px}
+  .box{padding:4px 6px}
+  #jogpad{flex-wrap:wrap;gap:8px}
+  .sticker{display:none}
+}
+@media (max-width:760px) and (orientation:portrait){ #rotHint.show{display:block} }
+.tgrid{grid-template-columns:repeat(auto-fill,minmax(min(500px,100%),1fr))}
+.tbody{flex-wrap:wrap}
+.flds{min-width:220px}
+#tdlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:10}
+#tdlg.show{display:flex}
+#tdlg .card{background:#fff;width:min(1120px,96vw);max-height:92vh;overflow:auto;border-radius:10px;padding:16px 22px;font-size:13px}
+#tdlg h2{margin:0 0 6px}
+#tdlg .x{float:right;cursor:pointer;font-size:22px}
+#tdlg .b{background:#2d2e31;color:#fff;border:none;border-radius:5px;padding:5px 10px;cursor:pointer;font-size:12px}
+#tdlg .b:hover{background:#4a4c52}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(500px,1fr));gap:12px}
+.tcard{border:2px solid #ddd;border-radius:8px;padding:10px}
+.tcard.act{border-color:#2f9b35;background:#f5fff5}
+.thead{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.thead b{font-size:20px}
+.thead select{margin-left:auto;max-width:330px;font-size:12px;padding:3px}
+.badge{background:#2f9b35;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px}
+.tbody{display:flex;gap:10px}
+.prev{flex:0 0 160px;background:#2b261c;border-radius:6px}
+.prev svg{width:160px;height:150px;display:block}
+.flds{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start}
+.flds label{display:flex;flex-direction:column;font-size:11px;color:#555;gap:1px}
+.flds input,.flds select{font-size:13px;padding:3px;border:1px solid #aaa;border-radius:4px;width:100%}
+.tfoot{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.tfoot select{font-size:12px;padding:3px}
+.tinfo{margin-top:6px;font-size:12px;color:#444;background:#f3f3f3;border-radius:4px;padding:4px 6px}
+#tip{position:fixed;pointer-events:none;background:#111;color:#fff;font-size:12px;padding:3px 7px;border-radius:4px;display:none;z-index:20;max-width:260px}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <b style="margin-right:10px" class="ttl">Симулятор ЧПУ GSK928TCa</b>
+  <span class="tl">Вид:</span>
+  <button class="b" id="vPanel">🎛 Пульт</button>
+  <button class="b" id="vMach">🏭 Станок</button>
+  <button class="b" id="vBoth"><span class="lng">Пульт + станок</span><span class="sht">Оба</span></button>
+  <span style="flex:1"></span>
+  <span class="tl" title="Во сколько раз быстрее реального времени идёт показ движения. 1× — как на станке, ½× и ¼× — медленнее">Скорость показа:</span>
+  <button class="b" id="spdDn" title="Медленнее">◀<span class="lng"> медленнее</span></button>
+  <span id="spdLbl" style="min-width:36px;text-align:center;font-weight:bold;font-size:16px;color:#ffd23f">2×</span>
+  <button class="b" id="spdUp" title="Быстрее"><span class="lng">быстрее </span>▶</button>
+  <span style="width:14px"></span>
+  <button class="b lang" id="langBtn">🌐 Подписи кнопок: 中文</button>
+</div>
+<div id="rotHint" class="show">📱 Удобнее держать телефон горизонтально. Вид «Пульт» или «Станок» — крупнее, чем оба сразу; пульт можно увеличить двумя пальцами. <b id="rotHintX">✕</b></div>
+<div id="app">
+  <!-- ===== Пульт ЧПУ ===== -->
+  <div class="cab" id="cab">
+    <div class="screw" style="left:6px;top:6px"></div><div class="screw" style="right:6px;top:6px"></div>
+    <div class="screw" style="left:6px;bottom:6px"></div><div class="screw" style="right:6px;bottom:6px"></div>
+    <div id="panel">
+      <div id="top">
+        <div id="leftcol">
+          <div id="brand">⚙ 广州数控 <span class="gsk">GSK</span><i>928TCa</i></div>
+          <div id="lcdFrame"><div id="lcd">
+            <div class="hdr" id="hdr"></div>
+            <div class="body" id="body"></div>
+            <div class="msg" id="msg"></div>
+            <div class="soft" id="soft"></div>
+          </div></div>
+        </div>
+        <div id="keypad">
+          <div class="kgrid" id="kgrid"></div>
+          <div class="modes" id="kmodes"></div>
+        </div>
+      </div>
+      <div id="mkeys"></div>
+    </div>
+    <div id="lower">
+      <div class="mpgHost" id="mpgPanel"></div>
+      <div><div class="estop" id="estop">АВАР.<br>СТОП</div><div class="lbl">E-STOP</div></div>
+      <div><div class="rbtn g lit" id="pwrOn" title="Включить систему ЧПУ"></div><div class="lbl">ВКЛ</div></div>
+      <div><div class="rbtn r" id="pwrOff" title="Выключить систему ЧПУ"></div><div class="lbl">ВЫКЛ</div></div>
+      <div><div class="rbtn g lit" id="lampBtn" title="Освещение рабочей зоны"></div><div class="lbl">СВЕТ</div></div>
+      <div><div class="rbtn g" id="pumpBtn" title="Насос СОЖ (то же, что 冷却 / M08)"></div><div class="lbl">СОЖ</div></div>
+    </div>
+  </div>
+
+  <!-- ===== Станок ===== -->
+  <div id="mach">
+    <div class="cab" style="padding:14px">
+      <div id="encl">
+        <div id="cvwrap">
+          <canvas id="cv"></canvas>
+          <div id="spdSw" title="Переключатель скорости шпинделя — щёлкните, чтобы повернуть">
+            <div class="sw-dial"><div class="sw-lever"></div></div>
+            <div class="sw-cap">ОБОРОТЫ</div>
+          </div>
+          <button id="machReset" title="Сброс станка (не RESET пульта): новая заготовка, суппорт в исходную точку, шпиндель и СОЖ выкл., стружка и траектория убраны. Программы, корректоры и параметры не трогаются">↺ СБРОС СТАНКА</button>
+          <button id="autoBind" title="Автоматически записать корректоры всех резцов и поставить Z0 на торец заготовки, X0 — на ось">🎯 АВТО ПРИВЯЗКА</button>
+        </div>
+        <div class="sticker"><b>SECURE WORK EXPLAIN</b>Не открывайте дверь во время работы. Без перчаток у вращающихся частей. Проверяйте вылет инструмента перед пуском.</div>
+        <div id="jogpad" title="Ручное перемещение резцедержки (включает режим JOG)">
+          <div>
+            <div class="jb" id="jb">
+              <span></span><div data-ax="X" data-dir="-1">−X ↑</div><span></span>
+              <div data-ax="Z" data-dir="-1">← −Z</div><div id="jRapid" data-tip="Ускоренно / подача">⚡</div><div data-ax="Z" data-dir="1">+Z →</div>
+              <span></span><div data-ax="X" data-dir="1">+X ↓</div><span></span>
+            </div>
+            <div class="jl">кнопки (держать)</div>
+          </div>
+          <div class="mpgHost" id="mpgMach"></div>
+          <div class="zbox" title="Ручная привязка: подвели, коснулись, отвели по другой оси — нажали">
+            <div class="jl" style="margin:0">ПРИВЯЗКА</div>
+            <button class="mz" data-z="MX">X маш. = 0</button>
+            <button class="mz" data-z="MZ">Z маш. = 0</button>
+            <button data-z="PX">X детали = 0</button>
+            <button data-z="PZ">Z детали = 0</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="tools">
+      <div class="box">Заготовка Ø <input id="stD" type="number" value="30" step="1" min="4" max="80"> вылет <input id="stL" type="number" value="50" step="1" min="10" max="150"> <button class="b" id="newStock">Новая заготовка</button></div>
+      <div class="box"><label><input type="checkbox" id="trace" checked> траектория</label><button class="b" id="clrTrace">Очистить</button></div>
+      <div class="box"><button class="b" id="toolsBtn" style="background:#2f7d34">🔧 Резцы (настройка головки)</button></div>
+      <div class="box"><button class="b" id="helpBtn">📖 Коды и управление</button><button class="b" id="expBtn">Экспорт программ</button><button class="b" id="impBtn">Импорт</button><input type="file" id="impFile" accept=".txt,.nc,.cnc,.json" style="display:none"><button class="b" id="factory">Сброс симулятора</button></div>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center;font-size:11px;color:#333;padding:6px 10px 14px">Учебный симулятор пульта токарного станка с ЧПУ серии GSK928. Неофициальный, не связан с GSK CNC Equipment Co. Коды и форматы — по серии GSK 928, сверяйте с руководством к своему станку.</div>
+<div id="help"><div class="card" id="helpCard"></div></div>
+<div id="tdlg"><div class="card" id="tdlgCard"></div></div>
+<div id="tip"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Симулятор токарного станка с ЧПУ GSK928TCa (учебный)
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const LS_KEY = 'gsk928tca_sim_v1';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pad=(n,l)=>String(n).padStart(l,'0');
+const f3=v=>{const s=(Math.abs(v)<0.0005?0:v).toFixed(3);return s;};
+
+/* ---------------- Инструмент ---------------- */
+const TYPE_RU={turn:'Проходной / контурный',groove:'Канавочный',part:'Отрезной',thread:'Резьбовой',empty:'— пусто —'};
+/* ---- Каталог: державка + сменная пластина (коды по ISO / как у производителей пластин) ---- */
+// форма пластины ISO: угол при вершине ε и вид контура
+const SHAPES={C:{eps:80,f:'rh',ru:'ромб 80°'},D:{eps:55,f:'rh',ru:'ромб 55°'},V:{eps:35,f:'rh',ru:'ромб 35°'},S:{eps:90,f:'rh',ru:'квадрат'},
+  T:{eps:60,f:'tri',ru:'треугольник 60°'},W:{eps:80,f:'tri',ru:'тригон 80°'},R:{eps:180,f:'rnd',ru:'круглая'}};
+// державки (хвостовик 12×12). seat — какое гнездо под пластину
+const HOLDERS=[
+ {id:'SCLCR1212H09', type:'turn',seat:'C',kappa:95,  hand:'R',ins:'CCMT09T304', ru:'проходной 95°, ромб 80°'},
+ {id:'SDJCR1212H11', type:'turn',seat:'D',kappa:93,  hand:'R',ins:'DCMT11T308', ru:'проходной/контурный 93°, ромб 55°'},
+ {id:'SDJCL1212H11', type:'turn',seat:'D',kappa:93,  hand:'L',ins:'DCMT11T308', ru:'левый проходной 93° (режет к торцу)'},
+ {id:'SDNCN1212H11', type:'turn',seat:'D',kappa:62.5,hand:'R',ins:'DCMT11T304', ru:'копировальный 62.5°, нейтральный'},
+ {id:'SVJCR1212H11', type:'turn',seat:'V',kappa:93,  hand:'R',ins:'VCMT110304', ru:'контурный 93°, ромб 35°'},
+ {id:'SVVCN1212H11', type:'turn',seat:'V',kappa:72.5,hand:'R',ins:'VCMT110304', ru:'копировальный 72.5°, ромб 35°'},
+ {id:'STGCR1212H11', type:'turn',seat:'T',kappa:91,  hand:'R',ins:'TCMT110204', ru:'проходной 91°, треугольник'},
+ {id:'MWLNR1212H06', type:'turn',seat:'W',kappa:95,  hand:'R',ins:'WNMG060408', ru:'проходной 95°, тригон'},
+ {id:'SSBCR1212H09', type:'turn',seat:'S',kappa:75,  hand:'R',ins:'SCMT09T308', ru:'проходной 75°, квадрат'},
+ {id:'SSSCR1212H09', type:'turn',seat:'S',kappa:45,  hand:'R',ins:'SCMT09T308', ru:'отогнутый 45°, квадрат (фаски, торец)'},
+ {id:'SRDCN1212H08', type:'turn',seat:'R',kappa:90,  hand:'N',ins:'RCMT0803MO', ru:'радиусный, круглая пластина'},
+ {id:'MGEHR1212-1.5',type:'groove',seat:'G1.5',depth:10,ins:'MGMN150',ru:'канавочный, гнездо 1.5 мм'},
+ {id:'MGEHR1212-2',  type:'groove',seat:'G2',  depth:12,ins:'MGMN200',ru:'канавочный, гнездо 2 мм'},
+ {id:'MGEHR1212-3',  type:'groove',seat:'G3',  depth:14,ins:'MGMN300',ru:'канавочный, гнездо 3 мм'},
+ {id:'MGEHR1212-4',  type:'groove',seat:'G4',  depth:14,ins:'MGMN400',ru:'канавочный, гнездо 4 мм'},
+ {id:'ZQ1212R-2',    type:'part',  seat:'Z2',  depth:18,ins:'ZQMX2N11-1E',ru:'отрезной, 2 мм'},
+ {id:'ZQ1212R-3',    type:'part',  seat:'Z3',  depth:20,ins:'ZQMX3N11-1E',ru:'отрезной, 3 мм'},
+ {id:'SER1212H16',   type:'thread',seat:'16ER',hand:'R',ins:'16ER AG60',ru:'резьбовой наружный, правый (16ER)'},
+ {id:'SEL1212H16',   type:'thread',seat:'16EL',hand:'L',ins:'16EL AG60',ru:'резьбовой наружный, левый (16EL)'},
+];
+// сменные пластины
+const INSERTS=[
+ {id:'CCMT09T304',seat:'C',L:9.7,rn:0.4,mat:'сталь (P), получистовая'},
+ {id:'CCMT09T308',seat:'C',L:9.7,rn:0.8,mat:'сталь (P), черновая'},
+ {id:'CCGT09T302-AL',seat:'C',L:9.7,rn:0.2,mat:'алюминий/пластик (N), полированная'},
+ {id:'DCMT11T304',seat:'D',L:11.6,rn:0.4,mat:'сталь (P), получистовая'},
+ {id:'DCMT11T308',seat:'D',L:11.6,rn:0.8,mat:'сталь (P), черновая'},
+ {id:'DCGT11T302-AL',seat:'D',L:11.6,rn:0.2,mat:'алюминий/пластик (N), полированная'},
+ {id:'VCMT110304',seat:'V',L:11.1,rn:0.4,mat:'сталь (P), контурная'},
+ {id:'VBMT110304',seat:'V',L:11.1,rn:0.4,mat:'чугун/сталь (K/P)'},
+ {id:'VCGT110302-AL',seat:'V',L:11.1,rn:0.2,mat:'алюминий/пластик (N), полированная'},
+ {id:'TCMT110204',seat:'T',L:11,rn:0.4,mat:'сталь (P)'},
+ {id:'TCMT110208',seat:'T',L:11,rn:0.8,mat:'сталь (P), черновая'},
+ {id:'WNMG060404',seat:'W',L:6.5,rn:0.4,mat:'сталь (P), двусторонняя'},
+ {id:'WNMG060408',seat:'W',L:6.5,rn:0.8,mat:'сталь (P), двусторонняя, черновая'},
+ {id:'SCMT09T304',seat:'S',L:9.5,rn:0.4,mat:'сталь (P)'},
+ {id:'SCMT09T308',seat:'S',L:9.5,rn:0.8,mat:'сталь (P), черновая'},
+ {id:'RCMT0803MO',seat:'R',L:8,rn:4,mat:'круглая Ø8, R4'},
+ {id:'RCMT10T3MO',seat:'R',L:10,rn:5,mat:'круглая Ø10, R5'},
+ {id:'MGMN150',seat:'G1.5',w:1.5}, {id:'MGMN200',seat:'G2',w:2}, {id:'MRMN200',seat:'G2',w:2,full:true},
+ {id:'MGMN300',seat:'G3',w:3}, {id:'MRMN300',seat:'G3',w:3,full:true}, {id:'MGMN400',seat:'G4',w:4}, {id:'MRMN400',seat:'G4',w:4,full:true},
+ {id:'ZQMX2N11-1E',seat:'Z2',w:2}, {id:'ZQMX3N11-1E',seat:'Z3',w:3},
+];
+// резьбовые пластины 16ER/16EL: частичный профиль (диапазон шагов) или полный профиль (один шаг)
+[
+ {c:'A60', alpha:60,pmin:0.5, pmax:1.5, ru:'60°, частичный профиль, шаг 0.5–1.5'},
+ {c:'G60', alpha:60,pmin:1.75,pmax:3.0, ru:'60°, частичный профиль, шаг 1.75–3.0'},
+ {c:'AG60',alpha:60,pmin:0.5, pmax:3.0, ru:'60°, частичный профиль, шаг 0.5–3.0'},
+ {c:'1.00ISO',alpha:60,p:1.0, flat:0.125,ru:'метрическая М, полный профиль, P1.0'},
+ {c:'1.25ISO',alpha:60,p:1.25,flat:0.125,ru:'метрическая М, полный профиль, P1.25'},
+ {c:'1.50ISO',alpha:60,p:1.5, flat:0.125,ru:'метрическая М, полный профиль, P1.5'},
+ {c:'1.75ISO',alpha:60,p:1.75,flat:0.125,ru:'метрическая М, полный профиль, P1.75'},
+ {c:'2.00ISO',alpha:60,p:2.0, flat:0.125,ru:'метрическая М, полный профиль, P2.0'},
+ {c:'AG55',alpha:55,pmin:0.5, pmax:3.0, ru:'55°, частичный профиль (дюймовые, трубные)'},
+ {c:'19W', alpha:55,p:1.337,flat:0.137,ru:'трубная G / Уитворт, 19 ниток на дюйм (P1.337)'},
+ {c:'14W', alpha:55,p:1.814,flat:0.137,ru:'трубная G / Уитворт, 14 ниток на дюйм (P1.814)'},
+ {c:'11W', alpha:55,p:2.309,flat:0.137,ru:'трубная G / Уитворт, 11 ниток на дюйм (P2.309)'},
+ {c:'16UN',alpha:60,p:1.5875,flat:0.125,ru:'дюймовая UN, 16 ниток на дюйм'},
+ {c:'2.0TR',alpha:30,p:2.0, flat:0.366,ru:'трапецеидальная Tr, P2'},
+ {c:'3.0TR',alpha:30,p:3.0, flat:0.366,ru:'трапецеидальная Tr, P3'},
+ {c:'10ACME',alpha:29,p:2.54,flat:0.37,ru:'ACME, 10 ниток на дюйм'},
+].forEach(b=>['16ER','16EL'].forEach(s=>INSERTS.push({...b,id:`${s} ${b.c}`,seat:s})));
+const KIND_DEF={turn:'SDJCR1212H11',groove:'MGEHR1212-2',part:'ZQ1212R-2',thread:'SER1212H16'};
+function insDesc(I,H){
+  if(!I) return '';
+  if(H.type==='turn') return I.seat==='R'? I.mat : `${SHAPES[I.seat].ru}, r=${I.rn} — ${I.mat}`;
+  if(H.type==='groove'||H.type==='part') return `ширина ${I.w} мм${I.full?', полный радиус R'+(I.w/2):', плоская'}`;
+  return I.ru;
+}
+// собрать резец: из державки и пластины получаются все размеры и углы
+function normTool(t){
+  t=Object.assign({},t); t.g={x:+(t.g&&t.g.x)||0, z:+(t.g&&t.g.z)||0};
+  if(t.holder===undefined){ // переход со старого формата
+    if(!t.type||t.type==='empty') t.holder=null;
+    else t.holder= (HOLDERS.find(h=>h.id===t.name)||{}).id || KIND_DEF[t.type] || null;
+    t.ins=t.insert;
+  }
+  const H=HOLDERS.find(h=>h.id===t.holder);
+  const r={holder:H?H.id:null, ins:null, g:t.g};
+  if(!H){ return buildTool(Object.assign(r,{type:'empty',kind:'empty',name:'',insert:''})); }
+  const I=INSERTS.find(i=>i.id===t.ins && i.seat===H.seat) || INSERTS.find(i=>i.id===H.ins);
+  Object.assign(r,{ins:I.id, kind:H.type, type:H.type==='part'?'groove':H.type, name:H.id, insert:I.id, H, I});
+  if(H.type==='turn'){ const sh=SHAPES[H.seat]; Object.assign(r,{shape:H.seat,kappa:H.kappa,eps:sh.eps,L:I.L,rn:I.rn,hand:H.hand==='L'?'L':'R'}); }
+  if(H.type==='groove'||H.type==='part'){ Object.assign(r,{w:I.w,depth:H.depth,full:!!I.full,ref:'L'}); }
+  if(H.type==='thread'){ Object.assign(r,{alpha:I.alpha,pmin:I.pmin,pmax:I.pmax,pfix:I.p,flat:I.p?I.flat*I.p:0.06,hand:H.hand}); }
+  return buildTool(r);
+}
+function defaultTools(){
+  const a=[{holder:'SDJCR1212H11',ins:'DCMT11T308',g:{x:0,z:0}},{holder:'MGEHR1212-2',ins:'MGMN200',g:{x:3,z:-1.2}},
+           {holder:'SER1212H16',ins:'16ER AG60',g:{x:1.6,z:0.8}},{holder:'SSSCR1212H09',ins:'SCMT09T308',g:{x:-2.4,z:1.6}}].map(normTool);
+  while(a.length<8) a.push(normTool({holder:null}));
+  return a;
+}
+// контур пластины в локальных координатах (u = +Z, v = от оси), вершина в (0,0)
+function toolPoly(t){
+  const d=Math.PI/180; let p;
+  if(t.type==='turn'){
+    const f=SHAPES[t.shape||'D'].f, L=t.L;
+    if(f==='rnd'){ const R=L/2; p=[]; for(let k=0;k<32;k++){ const a=k/32*2*Math.PI; p.push([R*Math.sin(a),R-R*Math.cos(a)]); } return p; }
+    const k=t.kappa*d, e=(t.kappa+t.eps)*d;
+    const d1=[-Math.cos(k)*L,Math.sin(k)*L], d2=[-Math.cos(e)*L,Math.sin(e)*L];
+    p= f==='tri' ? [[0,0],d1,d2] : [[0,0],d1,[d1[0]+d2[0],d1[1]+d2[1]],d2];
+    if(t.hand==='L') p=p.map(([u,v])=>[-u,v]); }
+  else if(t.type==='groove'){
+    if(t.full){ const R=t.w/2; p=[]; for(let k=0;k<=16;k++){ const a=Math.PI*k/16; p.push([R-R*Math.cos(a), R-R*Math.sin(a)]); } p.push([t.w,t.depth],[0,t.depth]); }
+    else p=[[0,0],[t.w,0],[t.w,t.depth],[0,t.depth]];
+    if(t.ref==='R') p=p.map(([u,v])=>[-u,v]); }
+  else if(t.type==='thread'){ const h=3.5, s=Math.tan(t.alpha/2*d)*h, f=(t.flat||0)/2; p=[[-f,0],[f,0],[f+s,h],[-f-s,h]]; }
+  else return null;
+  return p;
+}
+// нижняя огибающая пластины: какой радиус оставляет резец на расстоянии dz от вершины
+function envelope(poly){
+  const us=poly.map(p=>p[0]); const umin=Math.min(...us), umax=Math.max(...us);
+  const N=Math.max(2,Math.ceil((umax-umin)/0.02)+1), tab=new Float32Array(N).fill(Infinity);
+  for(let i=0;i<N;i++){ const u=umin+i*(umax-umin)/(N-1);
+    for(let j=0;j<poly.length;j++){ const A=poly[j],B=poly[(j+1)%poly.length];
+      const lo=Math.min(A[0],B[0]), hi=Math.max(A[0],B[0]); if(u<lo-1e-9||u>hi+1e-9) continue;
+      const v= Math.abs(B[0]-A[0])<1e-9 ? Math.min(A[1],B[1]) : A[1]+(B[1]-A[1])*(u-A[0])/(B[0]-A[0]);
+      if(v<tab[i]) tab[i]=v; } }
+  return {a:-umin,b:umax,f:dz=>{ if(dz<umin-1e-9||dz>umax+1e-9) return Infinity; return tab[Math.round((dz-umin)/(umax-umin)*(N-1))]; }};
+}
+function buildTool(t){ t.poly=toolPoly(t); t.fp=t.poly?envelope(t.poly):null; return t; }
+let TOOLS=defaultTools();
+const NPOS=()=>clamp(Math.round(S.par.P13)||4,2,8);
+function toolTitle(t){ return t.type==='empty'?'пустая позиция':`${TYPE_RU[t.kind||t.type]} ${t.name} + ${t.insert}`.trim(); }
+
+/* ---------------- Параметры ---------------- */
+const PAR_DEF=[
+  ['P01',140,'Предел Z+ (ход каретки вправо), маш. коорд.'],
+  ['P02',-120,'Предел Z− (ход каретки к патрону), маш. коорд.'],
+  ['P03',170,'Предел X+ (поперечные салазки к себе), на диаметр'],
+  ['P04',-10,'Предел X− (поперечные салазки за ось), на диаметр'],
+  ['P05',60,'Точка возврата программы Z (G26/G29)'],
+  ['P06',80,'Точка возврата программы X (G26/G27)'],
+  ['P07',130,'Ноль станка Z (G28)'],
+  ['P08',160,'Ноль станка X (G28)'],
+  ['P09',5000,'Ускоренный ход Z, мм/мин'],
+  ['P10',3000,'Ускоренный ход X, мм/мин'],
+  ['P11',600,'Скорость ручной подачи (JOG), мм/мин'],
+  ['P12',2500,'Макс. обороты шпинделя, об/мин'],
+  ['P13',4,'Кол-во позиций резцедержателя'],
+  ['P14',0.5,'Отвод при циклах G74/G75, мм'],
+  ['P15',1,'Отвод при черновом цикле G71/G72, мм'],
+  ['P16',98,'Режим подачи при включении (98 мм/мин / 99 мм/об)'],
+  ['P17',2,'Шаг автонумерации кадров N (N0000, N0002, …)'],
+  ['P18',1,'Программирование X: 1 — в радиусах, 0 — в диаметрах'],
+];
+
+/* ---------------- Демо-программы ---------------- */
+const DEMO={
+'000':['N0000 '],
+'001':[
+'N0000 M3 S700',
+'N0010 T11 M8',
+'N0020 G00 X32 Z2',
+'N0030 G94 X-1 Z0 F60 (ПОДРЕЗКА ТОРЦА)',
+'N0040 G90 X28 Z-30 F120',
+'N0050 G90 X26 Z-30',
+'N0060 G90 X24 Z-20',
+'N0070 G90 X22 Z-20',
+'N0080 G00 X16 Z1',
+'N0090 G01 X20 Z-1 F60',
+'N0100 G01 Z-20',
+'N0110 X24',
+'N0120 X26 Z-21',
+'N0130 Z-30',
+'N0140 X31',
+'N0150 G26',
+'N0160 M5 M9',
+'N0170 M30'],
+'002':[
+'N0000 M3 S500',
+'N0010 T22',
+'N0020 G00 X32 Z-12',
+'N0030 G75 X18 I1 F25 (КАНАВКА)',
+'N0040 G00 X32 Z-40',
+'N0050 G01 X0 F20 (ОТРЕЗКА)',
+'N0060 G00 X40',
+'N0070 G26',
+'N0080 M5',
+'N0090 M30'],
+'003':[
+'N0000 M3 S700',
+'N0010 T11 M8',
+'N0020 G00 X32 Z2',
+'N0030 G90 X28 Z-25 F120',
+'N0040 G90 X24 Z-25',
+'N0050 G00 X20 Z1',
+'N0060 G01 X24 Z-1 F60',
+'N0070 G00 X40',
+'N0080 T33 S400 (РЕЗЬБА M24X1.5)',
+'N0090 G00 X26 Z4',
+'N0100 G92 X23.4 Z-20 P1.5',
+'N0110 G92 X22.9 Z-20 P1.5',
+'N0120 G92 X22.5 Z-20 P1.5',
+'N0130 G92 X22.2 Z-20 P1.5',
+'N0140 G92 X22.05 Z-20 P1.5',
+'N0150 G92 X22.05 Z-20 P1.5',
+'N0160 G26',
+'N0170 M5 M9',
+'N0180 M30'],
+'004':[
+'N0000 M3 S800',
+'N0010 T11 M8',
+'N0020 G00 X32 Z2',
+'N0030 G94 X-1 Z0 F60',
+'N0040 G71 I1 K0.3 L6 F150 (ЧЕРНОВОЙ ЦИКЛ)',
+'N0050 G00 X14',
+'N0060 G01 Z0 F60',
+'N0070 X18 Z-2',
+'N0080 Z-15',
+'N0090 G02 X26 Z-19 R4',
+'N0100 G01 Z-32',
+'N0110 X32',
+'N0120 G26',
+'N0130 M5 M9',
+'N0140 M30'],
+'005':[
+'N0000 M3 S800',
+'N0010 T11',
+'N0020 G00 X32 Z2',
+'N0030 G94 X-1 Z0 F60',
+'N0040 G71 I1 K0.3 L5 F150 (СФЕРА R10)',
+'N0050 G00 X0',
+'N0060 G01 Z0 F60',
+'N0070 G03 X20 Z-10 R10',
+'N0080 G01 Z-18',
+'N0090 X28 Z-24',
+'N0100 X32',
+'N0110 G26',
+'N0120 M5',
+'N0130 M30'],
+};
+
+// нумерация демо-программ с шагом 2, как на станке (N0000, N0002, …)
+for(const k in DEMO) DEMO[k]=DEMO[k].map((l,i)=>l.replace(/^N\d+/,'N'+String(i*2).padStart(4,'0')));
+// перевод кадра из диаметров в радиусы: X и U делим на 2 (комментарии и G04 не трогаем)
+function toRadiusLine(l){
+  if(/G0?4(?![\d.])/i.test(l.replace(/\([^)]*\)/g,''))) return l;
+  return l.replace(/\([^)]*\)|([XU])\s*([-+]?(?:\d+\.?\d*|\.\d+))/gi,(m,L,v)=> L? L+String(+(parseFloat(v)/2).toFixed(4)) : m);
+}
+for(const k in DEMO) DEMO[k]=DEMO[k].map(toRadiusLine);
+
+/* ---------------- Состояние ---------------- */
+let S;
+function freshState(){
+  return {
+    power:true, estop:false, lamp:true,
+    mode:'EDIT', progs:JSON.parse(JSON.stringify(DEMO)), cur:'001',
+    edOpen:false, dirSel:1, cy:0, cx:0, ins:true, input:'', confirmDel:null,
+    par:Object.fromEntries(PAR_DEF.map(p=>[p[0],p[1]])), parSel:0,
+    // корректор = машинная координата суппорта в момент касания резцом центра торца (нуля детали)
+    off:Array.from({length:17},(_,i)=> (i>=1&&i<=4)?{x:-TOOLS[i-1].g.x,z:-TOOLS[i-1].g.z}:{x:0,z:0}),
+    oftSel:1, oftCol:0,
+    pos:{x:80-TOOLS[0].g.x, z:60}, w:{x:0,z:0},
+    tool:1, offNo:1, toolVis:0,
+    spindle:0, Sset:700, rpmVis:0, coolant:false, chuck:true,
+    fov:100, rov:100, jog:{mode:'cont', rapid:false, mul:10, axis:'X'},
+    modal:{g:0, fm:98, F:100, css:false, Vc:0},
+    single:false, dry:false,
+    alarm:'', msg:'', count:0, runTime:0, autoStart:0,
+    lang:'cn', viewMode:'both',
+  };
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify({progs:S.progs, par:S.par, off:S.off, cur:S.cur, lang:S.lang, viewMode:S.viewMode, offVer:2, mref:S.mref, tools:TOOLS.map(t=>({holder:t.holder,ins:t.ins,g:t.g}))})); }catch(e){}
+}
+function load(){
+  S=freshState();
+  try{
+    const d=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+    if(d){ if(d.progs) S.progs=d.progs; if(d.par){ Object.assign(S.par,d.par); // старые значения пределов из прошлой версии → новые
+      const OLD={P01:200,P02:-160,P03:220,P04:-20,P07:150}; for(const k in OLD) if(S.par[k]===OLD[k]) S.par[k]=PAR_DEF.find(p=>p[0]===k)[1]; } if(d.off) S.off=d.off; if(d.cur&&S.progs[d.cur]) S.cur=d.cur; if(d.lang) S.lang=d.lang; if(d.viewMode) S.viewMode=d.viewMode; if(d.mref) S.mref=d.mref;
+      if(!d.offVer){ // сохранено старой версией: корректоры были «наоборот», программы — в диаметрах
+        if(d.off) S.off=d.off.map(o=>({x:-(o.x||0),z:-(o.z||0)}));
+        for(const k in S.progs) S.progs[k]=S.progs[k].map(toRadiusLine);
+      }
+      if(Array.isArray(d.tools)){ TOOLS=d.tools.slice(0,8).map(normTool); while(TOOLS.length<8) TOOLS.push(normTool({type:'empty'})); } }
+  }catch(e){}
+  S.pos={x:S.par.P06-TOOLS[0].g.x, z:S.par.P05};
+  // первый заход с телефона — сразу вид «Пульт» (крупнее)
+  try{ const d=JSON.parse(localStorage.getItem(LS_KEY)||'null'); if((!d||!d.viewMode) && window.innerWidth<760) S.viewMode='panel'; }catch(e){ if(window.innerWidth<760) S.viewMode='panel'; }
+  S.dirSel=Math.max(0,progNames().indexOf(S.cur));
+}
+let saveT=0; function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(save,400); }
+
+/* ---------------- Заготовка ---------------- */
+const DZ=0.05, EXT=1.0;
+let stock;
+function newStock(D,L){
+  D=clamp(+D||30,4,80); L=clamp(+L||50,10,150);
+  const n=Math.round((L+EXT)/DZ);
+  stock={D,L,n,o:new Float32Array(n).fill(D/2)};
+  falling=null; trace.length=0;
+}
+const zAt=i=>-stock.L + (i+0.5)*DZ;
+const idxAt=z=>Math.floor((z+stock.L)/DZ);
+
+/* ---------------- Координаты ---------------- */
+const curOff=()=>S.off[S.offNo]||{x:0,z:0};
+// экранная координата = машинная − корректор (− сдвиг G50). Всё внутри — X на диаметр.
+// машинная координата на экране = положение суппорта − машинный ноль (его можно выставить вручную)
+const MR=()=>S.mref||(S.mref={x:0,z:0});
+function mach(){ const r=MR(); return {x:S.pos.x-r.x, z:S.pos.z-r.z}; }
+function progPos(){ const o=curOff(), r=MR(); return {x:S.pos.x-r.x-o.x-S.w.x, z:S.pos.z-r.z-o.z-S.w.z}; }
+function setProgPos(x,z){ const o=curOff(), r=MR(); S.pos.x=x+o.x+S.w.x+r.x; S.pos.z=z+o.z+S.w.z+r.z; }
+// ручная привязка: машинный ноль по оси / координата детали по оси для текущего резца
+function setMachZero(ax){
+  if(!S.power) return; const k=ax.toLowerCase(); MR()[k]=S.pos[k]; saveSoon();
+  info(`Машинный ноль ${ax} выставлен здесь: «Касание (маш.)» ${ax} = 0. Корректоры считаются от него`);
+}
+function doZero(code){
+  if(run){ info('Привязка — когда программа остановлена'); return; }
+  if(code[0]==='M') setMachZero(code[1]); else setPartCoord(code[1],0);
+  tickSound();
+}
+function setPartCoord(ax,val){
+  if(!S.power) return; const k=ax.toLowerCase(), o=S.off[S.offNo], m=mach();
+  if(!o){ info('Нет корректора'); return; }
+  o[k]= m[k]-S.w[k]-val*(k==='x'?XR():1); saveSoon();
+  info(`Привязка резца T${S.tool}${S.offNo}: здесь ${ax}${f3(val)} → корректор ${pad(S.offNo,2)} ${ax} = ${f3(k==='x'?dx(o[k]):o[k])}`);
+}
+// программирование X: P18=1 — в радиусах, 0 — в диаметрах
+const XR=()=> (S && S.par && +S.par.P18===0) ? 1 : 2;
+const dx=v=>v/XR();
+function xw(w){ if(XR()===1 || w.G.some(g=>g===4)) return w; const c=Object.assign({},w); if(c.X!==undefined) c.X*=2; if(c.U!==undefined) c.U*=2; return c; }
+function tipPos(){ const g=TOOLS[S.tool-1].g; return {x:S.pos.x+g.x, z:S.pos.z+g.z}; }
+function machToProg(mx,mz){ const o=curOff(), r=MR(); return {x:mx-r.x-o.x-S.w.x, z:mz-r.z-o.z-S.w.z}; }
+
+/* ---------------- Сообщения/аварии ---------------- */
+function alarm(t){ S.alarm=t; stopAll(true); }
+function info(t){ S.msg=t; S.msgT=performance.now(); }
+function stopAll(keepAlarm){
+  run=null; jogHold=null;
+  if(keepAlarm){ S.spindle=0; }
+}
+
+/* =====================================================================
+   ИНТЕРПРЕТАТОР
+   ===================================================================== */
+const ALLOWED='NGMXZUWIKRFSTPLDEQ';
+function parseBlock(raw,i){
+  let s=raw.toUpperCase().replace(/\([^)]*\)?/g,' ');
+  s=s.split(';')[0];
+  const w={G:[],M:[]}; let n=null, err=null;
+  const re=/([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g;
+  const leftover=s.replace(re,' ').trim();
+  if(leftover) err=`Ошибка формата в строке ${i+1}: «${leftover}»`;
+  let m;
+  while((m=re.exec(s))){
+    const L=m[1], v=parseFloat(m[2]);
+    if(!ALLOWED.includes(L)){ err=`Неизвестный адрес ${L} в строке ${i+1}`; continue; }
+    if(L==='N') n=v; else if(L==='G') w.G.push(v); else if(L==='M') w.M.push(v);
+    else { if(L in w) err=`Адрес ${L} повторяется в строке ${i+1}`; w[L]=v; }
+  }
+  return {raw,n,w,err,empty:!Object.keys(w).some(k=>k!=='G'&&k!=='M') && !w.G.length && !w.M.length};
+}
+const MOTION_MODAL=[0,1,2,3,33,90,92,94];
+const ONE_SHOT=[4,26,27,28,29,50,71,72,74,75,22,80,32];
+
+function tgt(w,cur){
+  let x=cur.x, z=cur.z;
+  if(w.X!==undefined) x=w.X; if(w.U!==undefined) x=cur.x+w.U;
+  if(w.Z!==undefined) z=w.Z; if(w.W!==undefined) z=cur.z+w.W;
+  return {x,z};
+}
+function hasXZ(w){ return ['X','Z','U','W'].some(k=>w[k]!==undefined); }
+function line(to,o={}){ return Object.assign({k:'move',type:'line',to},o); }
+
+function arcMove(g,from,to,w){
+  // плоскость (z, r), r = x/2; G02 — по часовой при Z вправо, X вверх
+  const a={u:from.z,v:from.x/2}, b={u:to.z,v:to.x/2};
+  let cu,cv,R;
+  if(w.R!==undefined){
+    R=Math.abs(w.R);
+    const mu=(a.u+b.u)/2, mv=(a.v+b.v)/2, du=b.u-a.u, dv=b.v-a.v, d=Math.hypot(du,dv);
+    if(d<1e-9) throw 'Дуга: начальная и конечная точки совпадают';
+    if(d>2*R+1e-6) throw `Дуга: радиус R${R} меньше половины хорды`;
+    const h=Math.sqrt(Math.max(0,R*R-d*d/4));
+    let sg=(g===3)?1:-1; if(w.R<0) sg=-sg;
+    cu=mu+sg*h*(-dv/d); cv=mv+sg*h*(du/d);
+  } else if(w.I!==undefined||w.K!==undefined){
+    cu=a.u+(w.K||0); cv=a.v+(w.I||0); R=Math.hypot(a.u-cu,a.v-cv);
+  } else throw 'Дуга G02/G03 без R или I/K';
+  const a0=Math.atan2(a.v-cv,a.u-cu), a1=Math.atan2(b.v-cv,b.u-cu);
+  let sw=a1-a0;
+  if(g===2){ while(sw>=0) sw-=2*Math.PI; }
+  else { while(sw<=0) sw+=2*Math.PI; }
+  return {k:'move',type:'arc',to,arc:{cu,cv,R,a0,sw}};
+}
+function du(a,b){return [b.u-a.u,b.v-a.v];}
+
+// контур для G71/G72 из L кадров
+function profileFrom(B,start,L,from){
+  const pts=[{x:from.x,z:from.z}]; let cur={...from}; let g=1;
+  for(let k=0;k<L;k++){
+    const b=B[start+k]; if(!b) throw 'G71/G72: не хватает кадров контура (L)';
+    if(b.err) throw b.err;
+    const bw=xw(b.w);
+    for(const gg of bw.G) if([0,1,2,3].includes(gg)) g=gg;
+    if(!hasXZ(bw)) continue;
+    const t=tgt(bw,cur);
+    if(g===2||g===3){
+      const m=arcMove(g,cur,t,b.w); const A=m.arc; const N=Math.max(4,Math.ceil(Math.abs(A.sw)/(Math.PI/60)));
+      for(let i=1;i<=N;i++){ const an=A.a0+A.sw*i/N; pts.push({z:A.cu+A.R*Math.cos(an), x:2*(A.cv+A.R*Math.sin(an))}); }
+    } else pts.push({...t});
+    cur=t;
+  }
+  return pts;
+}
+// пересечение луча с ломаной
+function rayHit(pts, p0, dir, skipFirst){
+  let best=Infinity;
+  for(let i=skipFirst?1:0;i<pts.length-1;i++){
+    const A=pts[i],Bp=pts[i+1];
+    // в координатах (z, x)
+    const ex=Bp.z-A.z, ey=Bp.x-A.x;
+    const den=dir.z*ey-dir.x*ex; if(Math.abs(den)<1e-12) continue;
+    const qx=A.z-p0.z, qy=A.x-p0.x;
+    const t=(qx*ey-qy*ex)/den, s=(qx*dir.x-qy*dir.z)/den;
+    if(t>1e-6 && s>=-1e-9 && s<=1+1e-9) best=Math.min(best,t);
+  }
+  return best;
+}
+
+function* exec(B,start){
+  const st=S.modal;
+  let pc=start; const stack=[], loops=[];
+  const nIdx=new Map(); B.forEach((b,i)=>{ if(b.n!=null&&!nIdx.has(b.n)) nIdx.set(b.n,i); });
+  const findN=n=>{ if(!nIdx.has(n)) throw `Нет кадра N${pad(n,4)}`; return nIdx.get(n); };
+  let guard=0;
+  while(pc<B.length){
+    const b=B[pc], w=xw(b.w); let next=pc+1;
+    yield {k:'blk',i:pc};
+    if(b.err) throw b.err;
+    if(b.empty){ pc=next; continue; }
+    // --- G non-motion / определение движения
+    let mot=null;
+    for(const g of w.G){
+      if(MOTION_MODAL.includes(g)||ONE_SHOT.includes(g)){ if(mot!==null&&mot!==g) throw `Два G-кода движения в одном кадре (G${mot}, G${g})`; mot=g; }
+      else if(g===98) st.fm=98; else if(g===99) st.fm=99;
+      else if(g===96){ st.css=true; } else if(g===97){ st.css=false; }
+      else if(g===5||g===6.2||g===6.3||g===7.2||g===7.3||g===73||g===76||g===70||g===31||g===34)
+        throw `G${g} есть в GSK928, но в симуляторе пока не реализован`;
+      else throw `Неизвестный G-код: G${g}`;
+    }
+    if(MOTION_MODAL.includes(mot)) st.g=mot;
+    const isThread = (mot===92||mot===33) || (mot===null && hasXZ(w) && (st.g===92||st.g===33));
+    if(w.F!==undefined && !isThread) st.F=w.F;
+    if(w.S!==undefined){ if(st.css) st.Vc=w.S; else S.Sset=clamp(Math.round(w.S),0,S.par.P12); }
+    if(st.css && w.S!==undefined && !w.M.includes(3)&&!w.M.includes(4)) {}
+    // --- M до движения
+    for(const m of w.M){
+      if(m===3||m===4){ if(!S.dry){ if(!S.chuck) throw 'Патрон разжат (M11) — пуск шпинделя запрещён'; S.spindle=(m===3?1:-1); } }
+      else if(m===8){ if(!S.dry) S.coolant=true; }
+      else if(m===10) S.chuck=true; else if(m===11){ if(S.spindle) throw 'Нельзя разжать патрон при вращении шпинделя'; S.chuck=false; }
+      else if([12,13,21,22,23,24,32,33,41,42,43,44].includes(m)) {/* выходы/смазка/диапазоны — принимаются */}
+      else if(![0,1,2,5,9,20,30,97,98,99].includes(m)) throw `Неизвестный M-код: M${m}`;
+    }
+    // --- T
+    if(w.T!==undefined){
+      let t,o; const v=Math.round(w.T);
+      if(v>=100){ t=Math.floor(v/100); o=v%100; } else if(v>=10){ t=Math.floor(v/10); o=v%10; } else { t=v; o=v; }
+      if(t<1||t>NPOS()) throw `Нет позиции инструмента T${t}`;
+      if(o<0||o>16) throw `Нет корректора ${o}`;
+      yield {k:'tool',t,o};
+    }
+    // --- движение
+    const cur=progPos();
+    const feedOf=()=>{ if(!(st.F>0)) throw 'Не задана подача F'; return st.F; };
+    let g=mot; if(g===null && hasXZ(w)) g=st.g;
+    if(g!==null){
+      const t=tgt(w,cur);
+      switch(g){
+        case 0: yield line(t,{rapid:true}); break;
+        case 1: yield line(t,{feed:feedOf()}); break;
+        case 2: case 3: { const m=arcMove(g,cur,t,w); m.feed=feedOf(); yield m; break; }
+        case 33: { const P=w.P??w.F??w.K; if(!(P>0)) throw 'G33: не задан шаг резьбы P'; yield line(t,{pitch:P}); break; }
+        case 90: { const F=feedOf(); const R=w.R||0;
+          yield line({x:t.x+2*R,z:cur.z},{rapid:true}); yield line(t,{feed:F});
+          yield line({x:cur.x,z:t.z},{feed:F}); yield line(cur,{rapid:true}); break; }
+        case 94: { const F=feedOf();
+          yield line({x:cur.x,z:t.z},{rapid:true}); yield line(t,{feed:F});
+          yield line({x:t.x,z:cur.z},{feed:F}); yield line(cur,{rapid:true}); break; }
+        case 92: { const P=w.P??w.F??w.K; if(!(P>0)) throw 'G92: не задан шаг резьбы P'; const R=w.R||0;
+          yield line({x:t.x+2*R,z:cur.z},{rapid:true}); yield line(t,{pitch:P});
+          yield line({x:cur.x,z:t.z},{rapid:true}); yield line(cur,{rapid:true}); break; }
+        case 4: { const sec = w.P!==undefined ? w.P/1000 : (w.D??w.X??w.U??0); yield {k:'dwell',t:sec}; break; }
+        case 26: case 27: case 29: { const x=(g===29)?cur.x:S.par.P06, z=(g===27)?cur.z:S.par.P05;
+          yield line({x,z},{rapid:true}); break; }
+        case 28: { const p=machToProg(S.par.P08,S.par.P07); const x=(w.Z!==undefined&&w.X===undefined)?cur.x:p.x, z=(w.X!==undefined&&w.Z===undefined)?cur.z:p.z;
+          yield line({x,z},{rapid:true}); break; }
+        case 50: { const o=curOff(), m=mach(); if(w.X!==undefined) S.w.x=m.x-o.x-w.X; if(w.Z!==undefined) S.w.z=m.z-o.z-w.Z; break; }
+        case 71: case 72: {
+          const L=Math.round(w.L||0); if(L<1) throw `G${g}: не задано число кадров контура L`;
+          const I=w.I||0; if(!(I>0)) throw `G${g}: не задана глубина резания I`;
+          const K=w.K||0, F=feedOf(), back=S.par.P15;
+          const pts=profileFrom(B,pc+1,L,cur);
+          if(g===71){
+            const sh=pts.map(p=>({x:p.x+2*K,z:p.z}));
+            const minX=Math.min(...sh.slice(1).map(p=>p.x)), endZ=sh[sh.length-1].z;
+            const out=cur.x>minX?1:-1; // наружная или внутренняя обработка
+            for(let xp=cur.x-out*2*I; out*(xp-minX)>1e-6; xp-=out*2*I){
+              const d=rayHit(sh,{x:xp,z:cur.z},{x:0,z:-1},true);
+              const zEnd = isFinite(d)? cur.z-d : endZ;
+              if(zEnd>=cur.z-1e-6) continue;
+              yield line({x:xp,z:cur.z},{rapid:true});
+              yield line({x:xp,z:zEnd},{feed:F});
+              yield line({x:xp+out*2*back,z:zEnd},{rapid:true});
+              yield line({x:xp+out*2*back,z:cur.z},{rapid:true});
+            }
+          } else {
+            const sh=pts.map(p=>({x:p.x,z:p.z+K}));
+            const minZ=Math.min(...sh.slice(1).map(p=>p.z)), endX=sh[sh.length-1].x;
+            for(let zp=cur.z-I; zp-minZ>1e-6; zp-=I){
+              const d=rayHit(sh,{x:cur.x,z:zp},{x:-1,z:0},true);
+              const xEnd = isFinite(d)? cur.x-d : endX;
+              if(xEnd>=cur.x-1e-6) continue;
+              yield line({x:cur.x,z:zp},{rapid:true});
+              yield line({x:xEnd,z:zp},{feed:F});
+              yield line({x:xEnd,z:zp+back},{rapid:true});
+              yield line({x:cur.x,z:zp+back},{rapid:true});
+            }
+          }
+          yield line(cur,{rapid:true});
+          break; }
+        case 74: { const I=w.I||w.K; if(!(I>0)) throw 'G74: не задан шаг I'; const F=feedOf(), r=S.par.P14;
+          let z=cur.z; const zt=t.z; while(z>zt+1e-6){ z=Math.max(zt,z-I); yield line({x:cur.x,z},{feed:F}); if(z>zt) yield line({x:cur.x,z:z+r},{rapid:true}); }
+          yield line(cur,{rapid:true}); break; }
+        case 75: { const I=w.I||w.K; if(!(I>0)) throw 'G75: не задан шаг I'; const F=feedOf(), r=S.par.P14;
+          const dir=t.x<cur.x?-1:1; let x=cur.x;
+          while(dir*(t.x-x)>1e-6){ x = dir<0? Math.max(t.x,x-2*I) : Math.min(t.x,x+2*I); yield line({x,z:cur.z},{feed:F}); if(Math.abs(x-t.x)>1e-6) yield line({x:x-dir*2*r,z:cur.z},{rapid:true}); }
+          yield line(cur,{rapid:true}); break; }
+        case 22: { const L=Math.round(w.L||1); loops.push({start:pc+1,count:L}); break; }
+        case 80: { const lp=loops[loops.length-1]; if(!lp) throw 'G80 без G22'; if(--lp.count>0) next=lp.start; else loops.pop(); break; }
+        case 32: throw 'G32 (нарезание метчиком) в симуляторе не реализован';
+      }
+    }
+    // --- M после движения
+    for(const m of w.M){
+      if(m===5) S.spindle=0;
+      else if(m===9) S.coolant=false;
+      else if(m===0||m===1) yield {k:'m00'};
+      else if(m===2||m===30){ S.spindle=0; S.coolant=false; yield {k:'end'}; return; }
+      else if(m===20){ S.count++; yield {k:'loop'}; next=0; }
+      else if(m===97){ if(w.P===undefined) throw 'M97 без P'; next=findN(w.P); }
+      else if(m===98){ if(w.P===undefined) throw 'M98 без P'; if(stack.length>8) throw 'Слишком глубокая вложенность M98'; stack.push({ret:next,start:findN(w.P),count:Math.round(w.L||1)}); next=findN(w.P); }
+      else if(m===99){ const fr=stack[stack.length-1]; if(!fr){ yield {k:'end'}; return; } if(--fr.count>0) next=fr.start; else { stack.pop(); next=fr.ret; } }
+    }
+    pc=next;
+    if(++guard>200000) throw 'Программа зациклилась';
+  }
+  yield {k:'end'};
+}
+
+/* =====================================================================
+   ИСПОЛНЕНИЕ ДВИЖЕНИЙ
+   ===================================================================== */
+let run=null;      // {gen, mv, wait, state, blk, mdi, first, prog}
+let jogHold=null;  // {axis, dir}
+let falling=null;
+const trace=[];
+const chips=[];
+let simSpeed=2;
+
+function startProgram(fromIdx){
+  if(S.estop){ alarm('Аварийный стоп нажат — отожмите кнопку и нажмите RESET'); return; }
+  if(S.alarm){ info('Сначала сбросьте аварию кнопкой RESET'); return; }
+  const lines=S.progs[S.cur]||[];
+  const B=lines.map(parseBlock);
+  run={gen:exec(B,fromIdx||0),B,mv:null,wait:0,state:'run',blk:fromIdx||0,first:true,mdi:false,name:S.cur};
+  S.autoStart=performance.now(); S.runTime=0;
+  trace.length=0; lastPitchChecked=null; // новый цикл — новая траектория на графике
+  if(S.dry) S.autoPage='graph';
+  if(trace.length>20000) trace.length=0;
+}
+function startMDI(text){
+  if(S.estop){ alarm('Аварийный стоп нажат'); return; }
+  if(run){ info('Подождите окончания движения'); return; }
+  const B=[parseBlock(text,0)];
+  run={gen:exec(B,0),B,mv:null,wait:0,state:'run',blk:0,first:true,mdi:true};
+}
+function cycleStart(){
+  if(!S.power) return;
+  if(S.mode!=='AUTO'){ info('Пуск цикла работает в режиме АВТО (自动)'); return; }
+  if(!run) startProgram(S.autoSel||0);
+  else if(run.state!=='run'){ run.state='run'; S.msg=''; }
+}
+function feedHold(){ if(run && run.state==='run'){ run.state='hold'; info('Подача остановлена (循环暂停). Пуск цикла — продолжить'); } }
+
+function moveSpeed(mv){
+  const rapidV=Math.min(S.par.P09,S.par.P10);
+  if(S.dry){ // холостой прогон: без резания, скорость как в программе × коррекции (F% / G00%)
+    if(mv.rapid) return rapidV*S.rov/100;
+    const rpm=Math.max(S.Sset,100);
+    const F= mv.pitch? mv.pitch*rpm : mv.feed*(S.modal.fm===99?rpm:1);
+    return Math.max(F,1)*S.fov/100; }
+  if(mv.rapid) return rapidV*S.rov/100;
+  if(mv.pitch){ const rpm=curRPM(); if(rpm<=0) throw 'Нарезание резьбы при остановленном шпинделе'; return mv.pitch*rpm; }
+  let F=mv.feed; if(S.modal.fm===99){ const rpm=curRPM(); if(rpm<=0) throw 'Подача G99 (мм/об) при остановленном шпинделе'; F=F*rpm; }
+  return F*S.fov/100;
+}
+function curRPM(){
+  if(!S.spindle) return 0;
+  if(S.modal.css && S.modal.Vc>0){ const d=Math.max(Math.abs(progPos().x),2); return Math.min(S.par.P12, 1000*S.modal.Vc/(Math.PI*d)); }
+  return S.Sset;
+}
+
+function prepMove(mv){
+  const from=progPos(); mv.from=from;
+  if(mv.type==='line'){ mv.len=Math.hypot((mv.to.x-from.x)/2, mv.to.z-from.z); }
+  else mv.len=Math.abs(mv.arc.sw)*mv.arc.R;
+  mv.d=0; mv.thrZ0=from.z;
+  return mv;
+}
+function pointOn(mv,d){
+  const t=mv.len>0? d/mv.len:1;
+  if(mv.type==='line') return {x:mv.from.x+(mv.to.x-mv.from.x)*t, z:mv.from.z+(mv.to.z-mv.from.z)*t};
+  const A=mv.arc, an=A.a0+A.sw*t; return {z:A.cu+A.R*Math.cos(an), x:2*(A.cv+A.R*Math.sin(an))};
+}
+
+// продвинуть движение на расстояние dist; true если закончено
+function advanceMove(mv,dist){
+  const stepL = mv.rapid? 0.2 : DZ;
+  let remain=dist;
+  while(remain>0){
+    const s=Math.min(stepL,remain,mv.len-mv.d);
+    mv.d+=s; remain-=s;
+    const p = mv.d>=mv.len ? mv.to : pointOn(mv,mv.d);
+    const prev=progPos();
+    setProgPos(p.x,p.z);
+    if(!checkLimits()) return true;
+    if(!S.dry) cutHere(!!mv.rapid, mv.pitch?{p:mv.pitch,z0:mv.thrZ0}:null);
+    if(!run && !jogMoving) return true; // авария внутри резания
+    { const t=tipPos(); const last=trace[trace.length-1]; // траектория пишется всегда (для графика на экране ЧПУ)
+      if(!last||Math.abs(last.z-t.z)+Math.abs(last.x-t.x)>0.2||last.r!==!!mv.rapid) trace.push({x:t.x,z:t.z,r:!!mv.rapid}); }
+    if(mv.d>=mv.len-1e-9) return true;
+    if(s<=0) return true;
+  }
+  return false;
+}
+let jogMoving=false;
+
+function checkLimits(){
+  const p=S.pos, P=S.par;
+  let ax=null;
+  if(p.z>P.P01) ax='Z+'; else if(p.z<P.P02) ax='Z−'; else if(p.x>P.P03) ax='X+'; else if(p.x<P.P04) ax='X−';
+  if(ax){ p.z=clamp(p.z,P.P02,P.P01); p.x=clamp(p.x,P.P04,P.P03); alarm(`Программный предел ${ax} (параметры P01–P04)`); jogMoving=false; return false; }
+  return true;
+}
+
+/* ---- резание ---- */
+let cutFlag=false, touchT=0, touchFlash=0, lastPitchChecked=null;
+function cutHere(rapid,thr){
+  const t=tipPos(), r=t.x/2;
+  const L=stock.L;
+  // столкновение с патроном / кулачками
+  if(t.z < -L+0.05 && r < stock.D/2+14 && t.z > -L-60){ alarm(`СТОЛКНОВЕНИЕ с патроном! (Z ${f3(progPos().z)})`); jogMoving=false; return; }
+  if(t.z < -L-60 && r < 52){ alarm('СТОЛКНОВЕНИЕ с патроном!'); jogMoving=false; return; }
+  const tool=TOOLS[S.tool-1]; if(!tool||!tool.fp) return; // пустая позиция — резать нечем
+  const fp=thr?{a:thr.p/2,b:thr.p/2}:tool.fp;
+  const thrSl= thr? 1/Math.tan(((tool.type==='thread'?tool.alpha:60)/2)*Math.PI/180) : 0;
+  const thrFlat= thr&&tool.type==='thread' ? (tool.flat||0)/2 : 0;
+  if(thr && tool.type==='thread' && thr.p!==lastPitchChecked){
+    lastPitchChecked=thr.p;
+    if(tool.pfix && Math.abs(tool.pfix-thr.p)>0.01){ alarm(`Пластина ${tool.insert} — полный профиль на шаг ${tool.pfix}, а в программе шаг ${thr.p}`); jogMoving=false; return; }
+    if(tool.pmin && (thr.p<tool.pmin-1e-6||thr.p>tool.pmax+1e-6)){ alarm(`Пластина ${tool.insert} режет шаг ${tool.pmin}–${tool.pmax}, а в программе шаг ${thr.p}`); jogMoving=false; return; }
+  }
+  if(thr && tool.type!=='thread' && thr.p!==lastPitchChecked){ lastPitchChecked=thr.p; info(`Внимание: резьба нарезается не резьбовым резцом (${tool.name})`); }
+  let i0=Math.max(0,idxAt(t.z-fp.a)), i1=Math.min(stock.n-1,idxAt(t.z+fp.b));
+  let removed=0, maxDepth=0, iA=-1, iB=-1;
+  for(let i=i0;i<=i1;i++){
+    const z=zAt(i), dz=z-t.z;
+    let lim;
+    if(thr){ const ph=((z-thr.z0)%thr.p+thr.p*1.5)%thr.p - thr.p/2; lim=r+Math.max(0,Math.abs(ph)-thrFlat)*thrSl; }
+    else { if(dz< -fp.a||dz>fp.b) continue; const fv=fp.f(dz); if(!isFinite(fv)) continue; lim=r+fv; }
+    if(lim<0) lim=0;
+    const o=stock.o[i];
+    if(o>lim+1e-4){ removed+=(o-lim); maxDepth=Math.max(maxDepth,o-lim); stock.o[i]=lim; if(iA<0) iA=i; iB=i; }
+  }
+  if(removed>0){
+    if(S.spindle===0){ alarm('Резание при остановленном шпинделе — инструмент сломан!'); jogMoving=false; return; }
+    if(rapid && maxDepth>0.05){ alarm('Врезание в материал на ускоренном ходу (G00)! Инструмент сломан'); jogMoving=false; return; }
+    if(tool.type==='groove' && maxDepth>tool.depth){ alarm(`Глубина канавки больше вылета пластины (${tool.depth} мм) — державка врезалась`); jogMoving=false; return; }
+    // слой, снятый за один шаг: и по радиусу, и по длине больше 4.5 мм сразу — это удар, а не резание
+    const layer=Math.min(maxDepth,(iB-iA+1)*DZ);
+    if(layer>4.5 && tool.type!=='groove'){ alarm(`Слишком большая глубина резания (${maxDepth.toFixed(1)} мм) — поломка пластины`); jogMoving=false; return; }
+    cutFlag=true;
+    // стружка: при первом касании — сразу пачка (видно, что коснулись), дальше — поток
+    const now=performance.now(), first= now-touchT>400;
+    const n= first? 10 : (Math.random()<0.6?1:0);
+    for(let q=0;q<n;q++) chips.push({z:t.z+(Math.random()-0.5)*0.6,r:r,vx:(Math.random()-0.3)*45,vy:30+Math.random()*80,life:1.2+Math.random(),rot:Math.random()*6,sz:2.5+Math.random()*3});
+    if(first){ touchFlash=now; if(!run) info(`Касание! Резец T${S.tool} задел заготовку — можно привязываться`); }
+    touchT=now;
+  }
+}
+function checkPartOff(){
+  if(!cutFlag) return; cutFlag=false;
+  const o=stock.o; let k=-1;
+  for(let i=0;i<stock.n;i++){ if(o[i]<=0.001){ k=i; break; } }
+  if(k<0) return;
+  let any=false; for(let j=k+1;j<stock.n;j++) if(o[j]>0.001){ any=true; break; }
+  if(!any) return;
+  const prof=[]; for(let j=k+1;j<stock.n;j++){ prof.push(o[j]); o[j]=0; }
+  let last=prof.length; while(last>0&&prof[last-1]<=0.001) last--;
+  if(last*DZ<2) return; // мелкий остаток в центре торца — просто отломился
+  falling={z0:zAt(k+1),prof,y:0,vy:0,rot:0,t:0};
+  info('Деталь отрезана ✔');
+}
+
+/* ---- смена инструмента ---- */
+let toolAnim=null;
+function doToolChange(t,o,cb){
+  const N=NPOS();
+  if(TOOLS[t-1].type==='empty') info(`Позиция T${t} пустая — в ней нет резца`);
+  const steps=((t-S.tool)%N+N)%N;
+  lastPitchChecked=null;
+  toolAnim={from:S.tool,to:t,o,steps,dur:0.35*Math.max(steps,0)+0.15,el:0,cb};
+}
+
+/* ---------------- Главный цикл ---------------- */
+let lastT=performance.now(), spAng=0;
+function tick(now){
+  let dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  const sdt=dt*simSpeed;
+  try{ pollGamepad(); }catch(e){}
+  $('#jRapid').classList.toggle('on',S.jog.rapid);
+  try{ step(sdt,dt); }catch(e){ alarm(typeof e==='string'?e:('Ошибка: '+e.message)); console.error(e); }
+  // визуал шпинделя
+  const target=S.spindle?curRPM():0;
+  S.rpmVis+= (target-S.rpmVis)*Math.min(1,dt*4);
+  spAng+= dt*Math.min(S.rpmVis,900)/60*2*Math.PI*0.15*(S.spindle>=0?1:-1);
+  updChips(dt);
+  draw();
+  if(now-lastUi>90){ lastUi=now; renderScreen(); updLeds(); }
+  drawLcdGraph();
+  requestAnimationFrame(tick);
+}
+let lastUi=0;
+function step(sdt){
+  if(!S.power||S.estop){ jogHold=null; return; }
+  if(run && run.state==='run') S.runTime+=sdt;
+  // анимация смены инструмента
+  if(toolAnim){
+    toolAnim.el+=sdt; const k=Math.min(1,toolAnim.el/toolAnim.dur);
+    S.toolVis=(toolAnim.from-1)+toolAnim.steps*k;
+    if(k>=1){ S.tool=toolAnim.to; S.offNo=toolAnim.o; S.toolVis=S.tool-1; const cb=toolAnim.cb; toolAnim=null; cb&&cb(); }
+    return;
+  }
+  // ручные перемещения
+  if(jogHold && !run){
+    const jh=jogHold;
+    const vX = S.jog.rapid ? S.par.P10*S.rov/100 : S.par.P11*S.fov/100;
+    const vZ = S.jog.rapid ? S.par.P09*S.rov/100 : S.par.P11*S.fov/100;
+    const dz=(jh.z||0)*vZ/60*sdt, dr=(jh.x||0)*vX/60*sdt; // dr — по радиусу
+    const stepL=S.jog.rapid?0.2:DZ, n=Math.max(1,Math.ceil(Math.hypot(dz,dr)/stepL));
+    jogMoving=true;
+    for(let i=0;i<n && jogHold;i++){
+      S.pos.z+=dz/n; S.pos.x+=2*dr/n;
+      if(!checkLimits()) break;
+      cutHere(S.jog.rapid,null);
+      if(!jogMoving) { jogHold=null; break; }
+    }
+    jogMoving=false; checkPartOff();
+  }
+  if(pendingJog && !run){ // шаг / маховичок
+    // величина в единицах экрана (X — на диаметр); быстро, но не мгновенно (≈2400 мм/мин)
+    const ax=pendingJog.axis, sg=Math.sign(pendingJog.amt);
+    let take=Math.min(Math.abs(pendingJog.amt), 40*sdt+0.0005);
+    pendingJog.amt-=sg*take; if(Math.abs(pendingJog.amt)<1e-7) pendingJog=null;
+    jogMoving=true;
+    while(take>1e-9){ const s=Math.min(DZ,take); take-=s; if(ax==='X') S.pos.x+=sg*s; else S.pos.z+=sg*s; if(!checkLimits()){pendingJog=null;break;} cutHere(false,null); if(!jogMoving){pendingJog=null;break;} }
+    jogMoving=false; checkPartOff();
+  }
+  if(!run || run.state!=='run') return;
+  let budget=sdt, pulls=0;
+  while(run && run.state==='run' && budget>1e-6 && pulls<400){
+    if(toolAnim) return;
+    if(run.wait>0){ const u=Math.min(run.wait,budget); run.wait-=u; budget-=u; continue; }
+    if(run.mv){
+      const v=moveSpeed(run.mv);
+      if(!(v>0)) return; // коррекция подачи 0% — стоим
+      const need=(run.mv.len-run.mv.d)/(v/60);
+      const use=Math.min(need,budget);
+      const done=advanceMove(run.mv, v/60*use + (use>=need?1e-9:0));
+      checkPartOff();
+      if(!run) return;
+      budget-=use;
+      if(done||use>=need) run.mv=null;
+      continue;
+    }
+    pulls++;
+    const r=run.gen.next();
+    if(r.done){ finishRun(); return; }
+    const c=r.value;
+    if(c.k==='blk'){
+      if(S.single && !run.mdi && !run.first && !run.skipSB){ run.state='sb'; run.pendingBlk=c.i; info('Покадровый режим (单段): нажмите 循环起动'); run.blk=c.i; return; }
+      run.first=false; run.skipSB=false; run.blk=c.i;
+    } else if(c.k==='move'){ run.mv=prepMove(c); }
+    else if(c.k==='dwell'){ run.wait=c.t; }
+    else if(c.k==='tool'){ doToolChange(c.t,c.o); return; }
+    else if(c.k==='m00'){ run.state='hold'; info('M00 — программная пауза. Нажмите 循环起动'); return; }
+    else if(c.k==='loop'){ info('M20 — повтор программы, деталь №'+S.count); }
+    else if(c.k==='end'){ finishRun(); return; }
+  }
+}
+function finishRun(){
+  if(!run) return;
+  if(!run.mdi){ S.count++; info(`Программа %${run.name} завершена. Время ${fmtTime(S.runTime)}`); S.autoSel=0; }
+  run=null;
+}
+const fmtTime=s=>{s=Math.round(s);return `${pad(Math.floor(s/60),2)}:${pad(s%60,2)}`;};
+let pendingJog=null;
+
+/* =====================================================================
+   ЭКРАН
+   ===================================================================== */
+const hdrEl=$('#hdr'), bodyEl=$('#body'), msgEl=$('#msg'), softEl=$('#soft'), lcd=$('#lcd');
+const MODES=['EDIT','JOG','AUTO','PAR','OFT','DGN'];
+const progNames=()=>Object.keys(S.progs).sort();
+const progSize=n=>Math.max(1,Math.ceil(S.progs[n].join('\n').length/1024));
+const remark=n=>{ const l=(S.progs[n][0]||'').replace(/^\s*N\d+\s*/i,'').trim(); return l? l.slice(0,12) : '------------'; };
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const inputLine=(lbl)=>`<div style="position:absolute;bottom:2px;left:6px;right:6px" class="inp">${lbl||'Ввод'}: ${esc(S.input)}<span class="blink">▌</span></div>`;
+
+function renderScreen(){
+  lcd.classList.toggle('off',!S.power);
+  if(!S.power) return;
+  // soft keys
+  softEl.innerHTML=MODES.map(m=>`<div data-mode="${m}" class="${S.mode===m?'on':''}">${m}</div>`).join('');
+  // msg
+  if(S.alarm){ msgEl.className='msg alarm'; msgEl.textContent='ALM: '+S.alarm; }
+  else { msgEl.className='msg'; msgEl.textContent=S.msg||''; }
+  const fn={EDIT:scrEdit,JOG:scrJog,AUTO:scrAuto,PAR:scrPar,OFT:scrOft,DGN:scrDgn}[S.mode];
+  const [h,b]=fn();
+  if(hdrEl.innerHTML!==h) hdrEl.innerHTML=h;
+  if(bodyEl._html!==b){ bodyEl.innerHTML=b; bodyEl._html=b; }
+  const gi=document.getElementById('lcdGi'); if(gi && gi._t!==lcdGInfo){ gi.innerHTML=lcdGInfo; gi._t=lcdGInfo; }
+}
+function hdr(mode,mid,right){ return `<span class="m">[${mode}]</span><span class="y">${mid||''}</span><span style="margin-left:auto">${right||''}</span>`; }
+
+function scrEdit(){
+  if(!S.edOpen){
+    const names=progNames(); const per=12, page=Math.floor(S.dirSel/per), pages=Math.max(1,Math.ceil(names.length/per));
+    const cell=(i)=>{ const n=names[i]; if(n===undefined) return '<td></td><td></td><td></td>';
+      return `<td class="click ${i===S.dirSel?'sel':''} c" data-dir="${i}">%${n}</td><td class="click ${i===S.dirSel?'sel':''} c" data-dir="${i}">${progSize(n)} KB</td><td class="click ${i===S.dirSel?'sel':''} g" data-dir="${i}">${esc(remark(n))}</td>`; };
+    let rows='';
+    for(let r=0;r<6;r++) rows+=`<tr>${cell(page*per+r)}<td style="width:10px"></td>${cell(page*per+6+r)}</tr>`;
+    const used=names.reduce((a,n)=>a+progSize(n),0);
+    const b=`<table class="dir"><tr><th>Name</th><th>Size</th><th>Remark</th><th></th><th>Name</th><th>Size</th><th>Remark</th></tr>${rows}</table>
+      <div style="display:flex;justify-content:space-between;margin-top:4px"><span class="w">Sum${names.length}&nbsp;&nbsp; Remain${400-used}KB</span><span class="w">Page: ${page+1}/${pages}</span></div>
+      <div class="gr" style="font-size:12px;margin-top:2px">Клик — выбрать, двойной клик/回车 — открыть. Наберите номер (напр. 6) и 输入 — откроется %006 (нет такой — создастся)</div>
+      ${inputLine('Программа %')}`;
+    return [hdr('EDIT','DIR',`%${S.cur}&nbsp;&nbsp; Size${progSize(S.cur)}KB`), b];
+  }
+  // вид как на экране станка: оранжевый текст, текущий кадр — зелёная полоса, курсор — красное подчёркивание
+  const L=S.progs[S.cur]; const vis=12;
+  S.cy=clamp(S.cy,0,L.length-1); S.cx=clamp(S.cx,0,L[S.cy].length);
+  const top=clamp(S.cy-5,0,Math.max(0,L.length-vis));
+  let b='<div class="ed2">';
+  for(let i=top;i<Math.min(L.length,top+vis);i++){
+    const t=L[i];
+    let html;
+    if(i===S.cy){ const a=t.slice(0,S.cx), c=t[S.cx]??' ', e=t.slice(S.cx+1); html=esc(a)+`<span class="cc">${c===' '?'&nbsp;':esc(c)}</span>`+esc(e); }
+    else html=esc(t);
+    b+=`<div class="ln2 ${i===S.cy?'cur2':''}" data-line="${i}">${html||' '}</div>`;
+  }
+  b+='</div>';
+  const h=`<span class="m" style="border:none">[EDIT]</span><span class="w" style="margin-left:22px">%${S.cur}</span><span class="w">Rw${S.cy+1}</span><span class="w">Ln${S.cx+1}</span><span class="w" style="margin-left:14px">Lines${L.length}</span><span class="w" style="margin-left:14px">Size${progSize(S.cur)}KB</span><span style="margin-left:auto;font-size:11px;color:#9fb0ff">${S.ins?'INS':'OVR'}</span>`;
+  return [h, b];
+}
+function hl(t){ // подсветка синтаксиса
+  return esc(t).replace(/(\([^)]*\)?)|([A-Z])([-+]?[\d.]+)/gi,(m,cm,L,v)=>{
+    if(cm) return `<span class="gr">${cm}</span>`;
+    const u=L.toUpperCase(); const cls= u==='N'?'yl': (u==='G'?'g':(u==='M'||u==='S'||u==='T')?'r':'c');
+    return `<span class="${cls}">${L}${v}</span>`; });
+}
+function coordsBlock(){
+  const p=progPos(), m=mach();
+  return `<div class="g" style="font-size:12px">ABSOLUTE COORDINATE <span class="gr">(X — ${XR()===2?'радиус':'диаметр'})</span></div>
+  <div class="big"><span class="yl">X</span> <span class="w">${f3(dx(p.x)).padStart(9,' ').replace(/ /g,'&nbsp;')}</span></div>
+  <div class="big"><span class="yl">Z</span> <span class="w">${f3(p.z).padStart(9,' ').replace(/ /g,'&nbsp;')}</span></div>
+  <div style="font-size:12px"><span class="gr">Касание (маш.):</span> <span class="c">X ${f3(dx(m.x))}  Z ${f3(m.z)}</span></div>`;
+}
+function statusLines(){
+  const rpm=Math.round(curRPM());
+  const sp=S.spindle===1?'<span class="g">CW ↻</span>':S.spindle===-1?'<span class="g">CCW ↺</span>':'<span class="r">STOP</span>';
+  return `<div>F <span class="c">${S.modal.F}</span> ${S.modal.fm===99?'мм/об':'мм/мин'} &nbsp; G${S.modal.fm} G${S.modal.css?96:97}</div>
+  <div>S <span class="c">${pad(S.Sset,4)}</span> (${rpm}) ${sp}</div>
+  <div>T <span class="c">${S.tool}${S.offNo}</span> &nbsp; СОЖ ${S.coolant?'<span class="g">ON</span>':'<span class="gr">OFF</span>'}</div>
+  <div>F% <span class="c">${S.fov}</span> &nbsp; G00% <span class="c">${S.rov}</span></div>`;
+}
+function scrJog(){
+  const j=S.jog;
+  const md= j.mode==='mpg'? `МАХОВИЧОК ось ${j.axis}, ${mulLbl(j.mul)} мм/щелчок` : j.mode==='step'? `ШАГ ${mulLbl(j.mul)} мм` : (j.rapid?'НЕПРЕРЫВНО — УСКОРЕННО':'НЕПРЕРЫВНО — ПОДАЧА');
+  // крупно и рядом: абсолютные (от нуля детали) и машинные координаты
+  const p=progPos(), m=mach(), n=v=>f3(v).padStart(9,' ').replace(/ /g,'&nbsp;');
+  const rpm=Math.round(curRPM());
+  const sp=S.spindle===1?'<span class="g">↻</span>':S.spindle===-1?'<span class="g">↺</span>':'<span class="r">STOP</span>';
+  const b=`<div class="cgrid">
+      <div class="ch">АБСОЛЮТНЫЕ <span class="gr">(деталь)</span></div><div class="ch">МАШИННЫЕ</div>
+      <div class="cv"><span class="yl">X</span>${n(dx(p.x))}</div><div class="cv cm"><span class="yl">X</span>${n(dx(m.x))}</div>
+      <div class="cv"><span class="yl">Z</span>${n(p.z)}</div><div class="cv cm"><span class="yl">Z</span>${n(m.z)}</div>
+    </div>
+    <div class="srow">T<span class="c">${S.tool}${S.offNo}</span>&nbsp;&nbsp;S<span class="c">${S.Sset}</span> ${sp}&nbsp;&nbsp;F<span class="c">${S.modal.F}</span>&nbsp;&nbsp;F%<span class="c">${S.fov}</span>&nbsp;&nbsp;G00%<span class="c">${S.rov}</span>&nbsp;&nbsp;СОЖ ${S.coolant?'<span class="g">ON</span>':'<span class="gr">OFF</span>'}&nbsp;&nbsp;<span class="gr">X — ${XR()===2?'радиус':'диаметр'}</span></div>
+    <div class="g" style="font-size:12px">${md}</div>
+    <div class="zrow">ПРИВЯЗКА: <span data-zero="MX">X маш.=0</span><span data-zero="MZ">Z маш.=0</span><span data-zero="PX">X дет.=0</span><span data-zero="PZ">Z дет.=0</span></div>
+    <div class="gr" style="font-size:10.5px;white-space:nowrap">MDI+回车 · <span class="c">X11</span>/<span class="c">Z0</span>+输入 — привязка T${S.tool}${S.offNo} · номер+输入 — программа</div>
+    ${inputLine('MDI')}`;
+  return [hdr('JOG',`%${S.cur}`,run?'<span class="g">ДВИЖЕНИЕ</span>':''), b];
+}
+let lcdGInfo='';
+// график на экране ЧПУ: заготовка (верхняя половина), путь резца, вершина резца
+function drawLcdGraph(){
+  const c=document.getElementById('lcdG'); if(!c||!S.power) return;
+  const g=c.getContext('2d'), W=c.width, H=c.height;
+  g.fillStyle='#000'; g.fillRect(0,0,W,H);
+  const t=tipPos();
+  // область — вокруг заготовки (дальние подъезды G00 уходят за край)
+  // как на станке: патрон слева, подача справа налево; заготовка сверху (ось вверху), резец снизу — X+ вниз, к оператору
+  const R=stock.D/2, zMin=-stock.L-3, zMax=EXT+10, rTop=-R-2, rBot=R+12;
+  const pl=10,pr=10,pt=34,pb=6, aw=W-pl-pr, ah=H-pt-pb;
+  const sc=Math.min(aw/(zMax-zMin), ah/(rBot-rTop));
+  const ox=pl-zMin*sc+(aw-(zMax-zMin)*sc)/2, oy=pt-rTop*sc;
+  const PX=z=>ox+z*sc, PY=r=>oy+r*sc;
+  // патрон
+  g.fillStyle='#2b2b55'; g.fillRect(PX(-stock.L-12),PY(-R-4),Math.max(2,PX(-stock.L)-PX(-stock.L-12)),(2*R+8)*sc);
+  // заготовка (текущий профиль, обе половины)
+  g.beginPath(); g.moveTo(PX(-stock.L),PY(-stock.o[0]));
+  for(let i=0;i<stock.n;i+=2) g.lineTo(PX(zAt(i)),PY(-stock.o[i]));
+  for(let i=stock.n-1;i>=0;i-=2) g.lineTo(PX(zAt(i)),PY(stock.o[i]));
+  g.closePath();
+  g.fillStyle='#3d3d3d'; g.fill(); g.strokeStyle='#c8c8c8'; g.lineWidth=1; g.stroke();
+  // ось шпинделя
+  g.strokeStyle='#6a6a6a'; g.setLineDash([6,3,2,3]); g.beginPath(); g.moveTo(0,PY(0)); g.lineTo(W,PY(0)); g.stroke(); g.setLineDash([]);
+  // путь резца
+  for(let i=1;i<trace.length;i++){ const a=trace[i-1], b=trace[i];
+    g.strokeStyle=b.r?'#ff5050':'#4dff5a'; g.setLineDash(b.r?[3,3]:[]); g.lineWidth=b.r?1:1.5;
+    g.beginPath(); g.moveTo(PX(a.z),PY(a.x/2)); g.lineTo(PX(b.z),PY(b.x/2)); g.stroke(); }
+  g.setLineDash([]);
+  // вершина резца
+  const x=clamp(PX(t.z),8,W-8), y=clamp(PY(t.x/2),pt,H-4);
+  g.strokeStyle='#ffe14d'; g.lineWidth=1.5; g.beginPath(); g.moveTo(x-7,y); g.lineTo(x+7,y); g.moveTo(x,y-7); g.lineTo(x,y+7); g.stroke();
+  // резец снизу, вершиной вверх к заготовке
+  g.fillStyle='#ffe14d'; g.beginPath(); g.moveTo(x,y); g.lineTo(x+9,y+12); g.lineTo(x+2,y+13); g.closePath(); g.fill();
+  g.fillRect(x+2,y+12,7,Math.max(0,H-y-12));
+  // подписи осей и легенда
+  g.fillStyle='#8a8a8a'; g.font='10px Consolas';
+  g.fillText('Z →',W-28,PY(0)-3); g.fillText('X ↓',3,H-6);
+  g.fillStyle='#4dff5a'; g.fillText('— подача',W-130,pt-4); g.fillStyle='#ff5050'; g.fillText('-- G00',W-60,pt-4);
+}
+function scrAuto(){
+  const L=S.progs[S.cur]||[]; const cur= run&&!run.mdi? run.blk : (S.autoSel||0);
+  const nTxt= run&&!run.mdi? 'N'+(run.B[run.blk]?.n!=null?pad(run.B[run.blk].n,4):'----') : '';
+  const tabs=`<div class="atabs"><span class="${S.autoPage!=='graph'?'on':''}" data-apage="prog">ПРОГРАММА</span><span class="${S.autoPage==='graph'?'on':''}" data-apage="graph">ГРАФИК</span><span class="gr" style="font-size:11px;margin-left:auto">${S.dry?'空运行 ':''}${S.single?'单段 ':''}</span></div>`;
+  if(S.autoPage==='graph'){
+    // страница графики: canvas не пересоздаём, текст обновляем отдельно
+    const p=progPos(), cl=L[cur]||'';
+    const state= !run?'STOP': run.state==='run'?'RUN':'HOLD';
+    lcdGInfo=`<span class="yl">X</span> ${f3(dx(p.x))} &nbsp;<span class="yl">Z</span> ${f3(p.z)} &nbsp; T${S.tool}${S.offNo} &nbsp;S${Math.round(curRPM())} &nbsp;<span class="${state==='RUN'?'g':'gr'}">${state}</span><br><span class="c">${esc(cl.slice(0,40))}</span>`;
+    return [hdr('AUTO',`%${S.cur}`, nTxt), tabs+'<canvas id="lcdG" width="434" height="204"></canvas><div id="lcdGi"></div>'];
+  }
+  const vis=8, top=clamp(cur-3,0,Math.max(0,L.length-vis));
+  let lst='';
+  for(let i=top;i<Math.min(L.length,top+vis);i++){
+    lst+=`<div class="ln click ${i===cur?'sel':''}" data-auto="${i}" style="white-space:pre;overflow:hidden">${i===cur?'▶':' '}${hl(L[i]).slice(0,400)}</div>`;
+  }
+  const state= !run?'<span class="gr">STOP</span>': run.state==='run'?'<span class="g">RUN</span>': '<span class="yl">HOLD</span>';
+  const flags=`${S.single?'<span class="yl">单段</span> ':''}${S.dry?'<span class="yl">空运行</span>':''}`;
+  const p=progPos();
+  const b=tabs+`<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px">
+    <div style="font-size:13px;line-height:17px;border-right:1px solid #333">${lst}</div>
+    <div><div class="g" style="font-size:12px">ABSOLUTE</div>
+      <div style="font-size:22px;font-family:Consolas,monospace"><span class="yl">X</span> ${f3(dx(p.x))}</div>
+      <div style="font-size:22px;font-family:Consolas,monospace"><span class="yl">Z</span> ${f3(p.z)}</div>
+      <div style="font-size:13px;margin-top:4px">${statusLines()}</div>
+      <div style="font-size:13px">${state} ${flags}</div>
+      <div style="font-size:13px">Время ${fmtTime(S.runTime)} &nbsp; Шт ${S.count}</div>
+    </div></div>
+    ${S.input? inputLine('Программа %') : '<div class="gr" style="font-size:12px;position:absolute;bottom:2px">Клик по кадру — начать с него. Пуск: 循环起动. Номер + 输入 — открыть программу</div>'}`;
+  return [hdr('AUTO',`%${S.cur}`, nTxt), b];
+}
+function scrPar(){
+  const per=10, page=Math.floor(S.parSel/per);
+  let b='<table class="dir">';
+  for(let i=page*per;i<Math.min(PAR_DEF.length,page*per+per);i++){
+    const [k,,d]=PAR_DEF[i];
+    b+=`<tr class="click ${i===S.parSel?'sel':''}" data-par="${i}"><td class="yl">${k}</td><td class="c" style="text-align:right;width:70px">${S.par[k]}</td><td style="font-size:12px">${d}</td></tr>`;
+  }
+  b+=`</table><div class="w" style="text-align:right">Page ${page+1}/${Math.ceil(PAR_DEF.length/per)}</div>`+inputLine('Новое значение');
+  return [hdr('PAR','ПАРАМЕТРЫ',''), b];
+}
+function scrOft(){
+  const per=6, page=Math.floor((S.oftSel-1)/per);
+  let b=`<table class="dir"><tr><th>No.</th><th style="text-align:right">X</th><th style="text-align:right">Z</th><th></th></tr>`;
+  for(let i=page*per+1;i<=Math.min(16,page*per+per);i++){
+    const o=S.off[i]; const cs=(c)=> (i===S.oftSel&&S.oftCol===c)?'sel':'';
+    b+=`<tr><td class="yl">${pad(i,2)}${i===S.offNo?' ◀':''}</td><td class="click c ${cs(0)}" data-oft="${i},0" style="text-align:right">${f3(dx(o.x))}</td><td class="click c ${cs(1)}" data-oft="${i},1" style="text-align:right">${f3(o.z)}</td><td class="gr" style="font-size:11px">${i<=NPOS()?esc((TOOLS[i-1].type==='empty'?'пусто':TOOLS[i-1].name).slice(0,13)):''}</td></tr>`;
+  }
+  const p=progPos();
+  b+=`</table><div style="font-size:12px">T${S.tool}${S.offNo} &nbsp;<span class="gr">Касание (маш.):</span> <span class="yl">X ${f3(dx(mach().x))} Z ${f3(mach().z)}</span> &nbsp;<span class="gr">экран:</span> X ${f3(dx(p.x))} Z ${f3(p.z)}</div>
+    <div class="gr" style="font-size:11px;line-height:12px">Коснулись центра торца → впишите числа «Касание» в X и Z (число+输入) или просто 输入 — запишет оба. <span class="c">U</span>/<span class="c">W</span> — добавить. X в ${XR()===2?'радиусе':'диаметре'}</div>`+inputLine('Ввод');
+  return [hdr('OFT','КОРРЕКЦИЯ ИНСТРУМЕНТА',''), b];
+}
+function scrDgn(){
+  const p=S.pos, P=S.par;
+  const bit=(n,v)=>`<span class="dg ${v?'on':''}">${n}</span>`;
+  const ins=[['ESP',!S.estop],['LT+X',p.x>=P.P03],['LT−X',p.x<=P.P04],['LT+Z',p.z>=P.P01],['LT−Z',p.z<=P.P02],...Array.from({length:NPOS()},(_,i)=>['T'+(i+1),S.tool===i+1]),['DOOR',true],['PRES',true],['SAGT',S.chuck]];
+  const outs=[['M03',S.spindle===1],['M04',S.spindle===-1],['M05',S.spindle===0],['M08',S.coolant],['M10',S.chuck],['M11',!S.chuck],['TL+',!!toolAnim],['TL−',false],['M32',false]];
+  const b=`<div class="g">ВХОДЫ</div><div>${ins.map(a=>bit(...a)).join('')}</div>
+    <div class="g" style="margin-top:6px">ВЫХОДЫ</div><div>${outs.map(a=>bit(...a)).join('')}</div>
+    <div style="margin-top:6px;font-size:12px">Шпиндель: ${Math.round(curRPM())} об/мин &nbsp; Подача: ${(()=>{try{return run&&run.mv?Math.round(moveSpeed(run.mv)):0}catch(e){return 0}})()} мм/мин</div>
+    <div class="gr" style="font-size:12px">Зелёный — сигнал активен (1)</div>`;
+  return [hdr('DGN','ДИАГНОСТИКА',''), b];
+}
+
+/* ---------------- Клики по экрану ---------------- */
+lcd.addEventListener('click',e=>{
+  if(!S.power) return;
+  const t=e.target.closest('[data-mode],[data-dir],[data-line],[data-auto],[data-par],[data-oft],[data-apage],[data-zero]');
+  if(!t) return;
+  if(t.dataset.zero){ doZero(t.dataset.zero); renderNow(); return; }
+  if(t.dataset.mode) return setMode(t.dataset.mode);
+  if(t.dataset.apage){ S.autoPage=t.dataset.apage; renderNow(); return; }
+  if(t.dataset.dir!==undefined){
+    const i=+t.dataset.dir, now=performance.now();
+    if(lastDirClick.i===i && now-lastDirClick.t<450){ lastDirClick={i:-1,t:0}; openProg(progNames()[i]); renderNow(); return; }
+    lastDirClick={i,t:now};
+    S.dirSel=i; S.cur=progNames()[S.dirSel]; S.confirmDel=null; }
+  if(t.dataset.line!==undefined){
+    S.cy=+t.dataset.line;
+    // позиция символа по клику
+    const r=caretIndex(t,e); S.cx=r;
+  }
+  if(t.dataset.auto!==undefined){ if(!run) S.autoSel=+t.dataset.auto; else info('Остановите программу (RESET), чтобы выбрать кадр'); }
+  if(t.dataset.par!==undefined) S.parSel=+t.dataset.par;
+  if(t.dataset.oft){ const [i,c]=t.dataset.oft.split(','); S.oftSel=+i; S.oftCol=+c; }
+  renderNow();
+});
+let lastDirClick={i:-1,t:0};
+function caretIndex(lineEl,e){
+  let off=0;
+  const r=document.caretRangeFromPoint? document.caretRangeFromPoint(e.clientX,e.clientY) : null;
+  if(r && lineEl.contains(r.startContainer)){
+    const w=document.createTreeWalker(lineEl,NodeFilter.SHOW_TEXT);
+    let n; while((n=w.nextNode())){ if(n===r.startContainer){ off+=r.startOffset; break; } off+=n.textContent.length; }
+    return off;
+  }
+  return S.progs[S.cur][S.cy].length;
+}
+function renderNow(){ lastUi=0; }
+
+/* =====================================================================
+   КЛАВИАТУРА ПУЛЬТА
+   ===================================================================== */
+function setMode(m){
+  if(!S.power) return;
+  if(run && !run.mdi && m!=='AUTO'){ run=null; S.spindle=S.spindle; info('Программа прервана сменой режима'); }
+  S.mode=m; S.input=''; S.confirmDel=null;
+  if(m!=='EDIT') S.edOpen=S.edOpen;
+  renderNow();
+}
+function openProg(n){ S.cur=n; S.edOpen=true; S.cy=0; S.cx=(S.progs[n][0]||'').length; S.input=''; info(`Открыта программа %${n}`); saveSoon(); }
+
+let tap={k:null,t:0,i:0,len:0};
+function typeChar(str,fromKey,alts){
+  if(!S.power) return;
+  // мульти-нажатие: повторное нажатие той же клавиши перебирает символы
+  const now=performance.now();
+  if(fromKey && alts && alts.length>1 && tap.k===fromKey && now-tap.t<1000){
+    deleteBack(tap.len); tap.i=(tap.i+1)%alts.length; str=alts[tap.i];
+  } else if(fromKey){ tap={k:fromKey,t:now,i:0,len:0}; } else tap={k:null,t:0,i:0,len:0};
+  tap.t=now; tap.len=str.length;
+  if(S.mode==='EDIT' && S.edOpen){
+    const L=S.progs[S.cur]; let l=L[S.cy];
+    if(S.ins) l=l.slice(0,S.cx)+str+l.slice(S.cx); else l=l.slice(0,S.cx)+str+l.slice(S.cx+str.length);
+    L[S.cy]=l; S.cx+=str.length; saveSoon();
+  } else if(S.mode==='EDIT'){
+    if(/^\d$/.test(str) && S.input.length<3) S.input+=str;
+  } else { if(S.input.length<40) S.input+=str; }
+  S.confirmDel=null; renderNow();
+}
+function deleteBack(n){
+  if(S.mode==='EDIT'&&S.edOpen){ const L=S.progs[S.cur]; const l=L[S.cy]; const k=Math.min(n,S.cx); L[S.cy]=l.slice(0,S.cx-k)+l.slice(S.cx); S.cx-=k; }
+  else S.input=S.input.slice(0,-n);
+}
+function nextN(i){
+  const L=S.progs[S.cur]; const m=/^\s*N(\d+)/i.exec(L[i]||''); const n0=m?+m[1]:-10;
+  const m2=/^\s*N(\d+)/i.exec(L[i+1]||''); const n1=m2?+m2[1]:Infinity;
+  const stp=Math.max(1,Math.round(S.par.P17||2));
+  let n=n0+stp; if(n>=n1) n=n0+1; if(n>=n1||n>9999) return null; return n;
+}
+function key(k){
+  if(k==='RESET'){ doReset(); return; }
+  if(!S.power) return;
+  if(MODES.includes(k)){ setMode(k); return; }
+  const ed=S.mode==='EDIT'&&S.edOpen;
+  const dir=S.mode==='EDIT'&&!S.edOpen;
+  tap.k=null;
+  switch(k){
+    case 'UP': case 'DOWN': case 'LEFT': case 'RIGHT': case 'PGUP': case 'PGDN': nav(k); break;
+    case 'ALTER': S.ins=!S.ins; info(S.ins?'Режим вставки':'Режим замены (改写)'); break;
+    case 'DEL':
+      if(ed){ const L=S.progs[S.cur];
+        if(L[S.cy].length===0 || /^\s*N\d*\s*$/i.test(L[S.cy]) && S.cx>=L[S.cy].length){ if(L.length>1){ L.splice(S.cy,1); S.cy=Math.min(S.cy,L.length-1); S.cx=L[S.cy].length; } else L[0]=''; }
+        else if(S.cx<L[S.cy].length) L[S.cy]=L[S.cy].slice(0,S.cx)+L[S.cy].slice(S.cx+1);
+        else if(S.cy<L.length-1){ L[S.cy]+=L[S.cy+1]; L.splice(S.cy+1,1); }
+        saveSoon();
+      } else if(dir && !S.input){
+        const n=progNames()[S.dirSel]; if(!n) break;
+        if(S.confirmDel===n){ delete S.progs[n]; if(!Object.keys(S.progs).length) S.progs['000']=['N0000 ']; S.dirSel=Math.min(S.dirSel,progNames().length-1); S.cur=progNames()[S.dirSel]; S.confirmDel=null; info(`Программа %${n} удалена`); saveSoon(); }
+        else { S.confirmDel=n; info(`Удалить %${n}? Нажмите 删除 ещё раз`); }
+      } else S.input=S.input.slice(0,-1);
+      break;
+    case 'BKSP': if(ed){ if(S.cx>0) deleteBack(1); else if(S.cy>0){ const L=S.progs[S.cur]; S.cx=L[S.cy-1].length; L[S.cy-1]+=L[S.cy]; L.splice(S.cy,1); S.cy--; } saveSoon(); } else S.input=S.input.slice(0,-1); break;
+    case 'ESC':
+      if(ed){ S.edOpen=false; S.dirSel=progNames().indexOf(S.cur); info('Программа сохранена'); save(); }
+      else { S.input=''; S.msg=''; S.confirmDel=null; }
+      break;
+    case 'ENTER': case 'INPUT': enter(k); break;
+    case 'DRY': S.dry=!S.dry; info(S.dry?'Холостой прогон (空运行): без резания, путь — на экране ГРАФИК':'Холостой прогон выключен'); break;
+    case 'SBK': S.single=!S.single; info(S.single?'Покадровый режим (单段) ВКЛ':'Покадровый режим ВЫКЛ'); break;
+    case 'STEP': if(S.mode==='JOG'){ S.jog.mode= S.jog.mode==='step'?'cont':'step'; info(S.jog.mode==='step'?`Шаговый режим, шаг ${mulLbl(S.jog.mul)} мм`:'Непрерывный режим'); } else info('单步 — шаговые перемещения в режиме JOG'); break;
+  }
+  renderNow();
+}
+function nav(k){
+  if(S.mode==='EDIT' && !S.edOpen){
+    const N=progNames().length;
+    const d={UP:-1,DOWN:1,LEFT:-6,RIGHT:6,PGUP:-12,PGDN:12}[k];
+    S.dirSel=clamp(S.dirSel+d,0,N-1); S.cur=progNames()[S.dirSel]; S.confirmDel=null;
+  } else if(S.mode==='EDIT'){
+    const L=S.progs[S.cur];
+    if(k==='UP') S.cy--; if(k==='DOWN') S.cy++; if(k==='PGUP') S.cy-=12; if(k==='PGDN') S.cy+=12;
+    S.cy=clamp(S.cy,0,L.length-1);
+    if(k==='LEFT'){ if(S.cx>0) S.cx--; else if(S.cy>0){ S.cy--; S.cx=L[S.cy].length; } }
+    if(k==='RIGHT'){ if(S.cx<L[S.cy].length) S.cx++; else if(S.cy<L.length-1){ S.cy++; S.cx=0; } }
+    S.cx=clamp(S.cx,0,L[S.cy].length);
+  } else if(S.mode==='PAR'){
+    const d={UP:-1,DOWN:1,PGUP:-10,PGDN:10}[k]||0; S.parSel=clamp(S.parSel+d,0,PAR_DEF.length-1);
+  } else if(S.mode==='OFT'){
+    if(k==='LEFT') S.oftCol=0; if(k==='RIGHT') S.oftCol=1;
+    const d={UP:-1,DOWN:1,PGUP:-8,PGDN:8}[k]||0; S.oftSel=clamp(S.oftSel+d,1,16);
+  } else if(S.mode==='AUTO' && !run){
+    const L=S.progs[S.cur]; const d={UP:-1,DOWN:1,PGUP:-9,PGDN:9}[k]||0; S.autoSel=clamp((S.autoSel||0)+d,0,L.length-1);
+  }
+}
+function enter(k){
+  const inp=S.input.trim().toUpperCase();
+  if(S.mode==='EDIT' && !S.edOpen){
+    if(inp){ const n=pad(Math.min(254,+inp),3); if(!S.progs[n]){ S.progs[n]=['N0000 ']; info(`Создана новая программа %${n}`); } openProg(n); S.dirSel=progNames().indexOf(n); }
+    else if(progNames()[S.dirSel]) openProg(progNames()[S.dirSel]);
+    return;
+  }
+  if(S.mode==='EDIT'){
+    if(k==='INPUT'){ nav('DOWN'); return; }
+    const L=S.progs[S.cur]; const rest=L[S.cy].slice(S.cx); L[S.cy]=L[S.cy].slice(0,S.cx).replace(/\s+$/,'');
+    const n=nextN(S.cy); const pre= n!=null? `N${pad(n,4)} ` : '';
+    L.splice(S.cy+1,0,pre+rest.replace(/^\s*N\d+\s*/i,'')); S.cy++; S.cx=pre.length; saveSoon(); return;
+  }
+  // набрали только номер (напр. 6) и нажали 输入/回车 — открыть программу %006 для редактирования
+  if((S.mode==='JOG'||S.mode==='AUTO') && /^%?\d{1,3}$/.test(inp)){
+    if(run){ info('Остановите программу (RESET)'); return; }
+    const n=pad(Math.min(254,+inp.replace('%','')),3); S.input='';
+    if(!S.progs[n]){ S.progs[n]=['N0000 ']; info(`Создана новая программа %${n}`); }
+    S.mode='EDIT'; openProg(n); S.dirSel=progNames().indexOf(n); return;
+  }
+  if(S.mode==='JOG'){
+    if(!inp) return;
+    // ручная привязка: «X11» / «Z0» + 输入 — «резец сейчас стоит на X11 / Z0» (без движения)
+    const zm=/^([XZ])\s*([-+]?(?:\d+\.?\d*|\.\d+))$/.exec(inp);
+    if(zm && k==='INPUT'){ S.input=''; setPartCoord(zm[1],parseFloat(zm[2])); return; }
+    S.input='';
+    if(S.alarm){ info('Сначала RESET'); return; }
+    startMDI(inp); return;
+  }
+  if(S.mode==='PAR'){
+    if(!inp) return; const v=parseFloat(inp); if(isNaN(v)){ info('Введите число'); return; }
+    const key=PAR_DEF[S.parSel][0]; S.par[key]=v; S.input=''; info(`${key} = ${v}`); saveSoon(); return;
+  }
+  if(S.mode==='OFT'){
+    const o=S.off[S.oftSel];
+    // пустой ввод + 输入/回车 — записать в строку числа «Касание» (текущие машинные X и Z)
+    if(!inp){ const m=mach(); o.x=m.x; o.z=m.z; info(`Корректор ${pad(S.oftSel,2)}: X${f3(dx(o.x))} Z${f3(o.z)} — записано по касанию`); saveSoon(); return; }
+    S.input='';
+    const m=/^([XZUW]?)\s*([-+]?[\d.]+)$/.exec(inp); if(!m){ info('Формат: число, X.., Z.., U.., W..'); return; }
+    const L=m[1], v=parseFloat(m[2]);
+    if(L==='X'||L==='Z'){ // пробная проточка: «сейчас резец на X…/Z…» — корректор считается сам
+      if(S.oftSel!==S.offNo){ info(`Привязка делается для текущего корректора (${S.offNo}). Выберите строку ${pad(S.offNo,2)}`); return; }
+      { const m=mach(); if(L==='X') o.x = m.x - S.w.x - v*XR(); else o.z = m.z - S.w.z - v; }
+      info(`Привязка: ${L}${v} → корректор ${pad(S.oftSel,2)} записан`);
+    } else if(L==='U') o.x+=v*XR(); else if(L==='W') o.z+=v;
+    else { if(S.oftCol===0) o.x=v*XR(); else o.z=v; info(`Корректор ${pad(S.oftSel,2)} ${S.oftCol===0?'X':'Z'} = ${v}`); }
+    saveSoon(); return;
+  }
+  if(S.mode==='AUTO'){ info('В режиме АВТО — 循环起动 для пуска'); }
+}
+function doReset(){
+  run=null; jogHold=null; toolAnim=null; S.spindle=0; S.coolant=false;
+  if(S.estop){ S.alarm='Аварийный стоп нажат'; }
+  else S.alarm='';
+  S.msg='Сброс'; S.input=''; S.autoSel=S.autoSel||0;
+  if(toolAnim==null) S.toolVis=S.tool-1;
+  renderNow();
+}
+
+/* ---------- Кнопки станка ---------- */
+function mkey(k){
+  if(!S.power) return;
+  const J=S.jog;
+  switch(k){
+    case 'CW': case 'CCW':
+      if(S.mode!=='JOG'){ info('Ручное управление шпинделем — в режиме JOG (手动)'); return; }
+      if(S.estop||S.alarm){ info('Сначала устраните аварию (RESET)'); return; }
+      if(!S.chuck){ info('Патрон разжат'); return; }
+      // как на станке пользователя: правая кнопка (顺时针转) — вращение к оператору (M04), левая (逆时针转) — M03
+      S.spindle=k==='CW'?-1:1; break;
+    case 'SSTOP': if(S.mode==='JOG'||!run) S.spindle=0; break;
+    case 'COOL': S.coolant=!S.coolant; break;
+    case 'TCHG':
+      if(S.mode!=='JOG'){ info('Смена инструмента кнопкой — в режиме JOG'); return; }
+      if(run||toolAnim) return;
+      { const t=S.tool%NPOS()+1; doToolChange(t,t); info(`Смена инструмента → T${t}${t}`); } break;
+    case 'SPCHG': S.Sset= S.Sset>=2000?200: S.Sset<500?500 : S.Sset<1000?1000:2000; info('Скорость шпинделя S'+S.Sset); break;
+    case 'ROV+': S.rov=[25,50,75,100][Math.min(3,[25,50,75,100].indexOf(S.rov)+1)]||100; break;
+    case 'ROV-': S.rov=[25,50,75,100][Math.max(0,[25,50,75,100].indexOf(S.rov)-1)]||25; break;
+    case 'FOV+': S.fov=Math.min(150,S.fov+10); break;
+    case 'FOV-': S.fov=Math.max(0,S.fov-10); break;
+    case 'RAPID': J.rapid=!J.rapid; info(J.rapid?'Ручные перемещения: УСКОРЕННО':'Ручные перемещения: ПОДАЧА'); break;
+    case 'ZY': info('Ось Y на этом станке не установлена'); break;
+    case 'STEPSZ': { J.mul=MPG_MUL[(MPG_MUL.indexOf(J.mul)+1)%MPG_MUL.length]; info(`Шаг / цена щелчка маховичка: ${mulLbl(J.mul)} мм`); updMPG(); } break;
+    case 'MPG': J.mode= J.mode==='mpg'?'cont':'mpg'; info(J.mode==='mpg'?'Маховичок включен — крутите колесо (внизу слева)':'Маховичок выключен'); break;
+    case 'XREF': case 'ZREF': case 'XHOME': case 'ZHOME': {
+      if(S.mode!=='JOG'){ info('Возврат в точку — в режиме JOG'); return; }
+      if(run) return;
+      const g = (k==='XREF'?'G27':k==='ZREF'?'G29':k==='XHOME'?'G28 X0':'G28 Z0');
+      startMDI(g); break; }
+    case 'START': cycleStart(); break;
+    case 'HOLD': feedHold(); break;
+  }
+  renderNow();
+}
+function jogPress(axis,dir){
+  if(!S.power) return;
+  if(S.mode!=='JOG'){ info('Ручные перемещения — в режиме JOG (手动)'); return; }
+  if(S.estop||S.alarm){ info('Сначала устраните аварию (RESET)'); return; }
+  if(run||toolAnim) return;
+  if(S.jog.mode==='step'){ pendingJog={axis,amt:dir*0.001*S.jog.mul*(axis==='X'?XR():1)}; return; }
+  // в режиме маховичка кнопки тоже двигают суппорт (пока держите)
+  jogHold={x:axis==='X'?dir:0, z:axis==='Z'?dir:0};
+}
+function jogRelease(){ jogHold=null; }
+// кнопки и джойстик у станка: сами включают режим JOG
+function ensureJog(){
+  if(!S.power) return false;
+  if(S.estop||S.alarm){ info('Сначала устраните аварию (RESET)'); return false; }
+  if(run||toolAnim){ info('Дождитесь окончания движения'); return false; }
+  if(S.mode!=='JOG'){ setMode('JOG'); info('Включён режим JOG (手动)'); }
+  return true;
+}
+document.querySelectorAll('#jb [data-ax]').forEach(el=>{
+  el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} el.classList.add('down');
+    if(ensureJog()) jogPress(el.dataset.ax,+el.dataset.dir); });
+  const up=()=>{ el.classList.remove('down'); jogRelease(); };
+  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); el.addEventListener('lostpointercapture',up);
+});
+$('#jRapid').addEventListener('click',()=>{ S.jog.rapid=!S.jog.rapid; info(S.jog.rapid?'Ручные перемещения: УСКОРЕННО':'Ручные перемещения: ПОДАЧА'); });
+// настоящий геймпад / джойстик, если подключён (левый стик)
+function pollGamepad(){
+  const pads=navigator.getGamepads?navigator.getGamepads():[]; let gp=null; for(const p of pads) if(p){gp=p;break;}
+  if(!gp) return;
+  let ax=gp.axes[0]||0, ay=gp.axes[1]||0; if(Math.abs(ax)<0.15) ax=0; if(Math.abs(ay)<0.15) ay=0;
+  if(ax||ay){ if((!jogHold||jogHold.src==='pad') && S.mode==='JOG' && !run && !S.alarm && !S.estop && S.power) jogHold={x:ay,z:ax,src:'pad'}; }
+  else if(jogHold&&jogHold.src==='pad') jogHold=null;
+}
+
+/* ---------- Построение клавиатуры ---------- */
+const KP=[
+ {k:'RESET',cn:'<span class="ic">⁄⁄</span><small>RESET</small>',ru:'Сброс',cls:'blue txt',tip:'RESET — сброс: стоп программы, шпинделя, СОЖ, сброс аварии'},
+ {k:'G',ch:'G',sub:'r',alts:['G','r']},{k:'M',ch:'M',sub:'H =',alts:['M','H','=']},{k:'X',ch:'X',sub:'J >',alts:['X','J','>']},{k:'Z',ch:'Z',sub:'Q <',alts:['Z','Q','<']},
+ {k:'7',ch:'7'},{k:'8',ch:'8'},{k:'9',ch:'9'},
+ {k:'PGUP',cn:'<span class="ic">▤</span>',ru:'Стр.↑',tip:'Предыдущая страница',cls:'sym'},
+ {k:'S',ch:'S',sub:'if',alts:['S','IF']},{k:'T',ch:'T',sub:'L then',alts:['T','L','THEN']},{k:'U',ch:'U',sub:'E else',alts:['U','E','ELSE']},{k:'W',ch:'W',sub:'/ ;',alts:['W','/',';']},
+ {k:'4',ch:'4'},{k:'5',ch:'5'},{k:'6',ch:'6'},
+ {k:'PGDN',cn:'<span class="ic">▥</span>',ru:'Стр.↓',tip:'Следующая страница',cls:'sym'},
+ {k:'UP',cn:'⇧',ru:'⇧',cls:'sym',tip:'Курсор вверх'},
+ {k:'F',ch:'F',sub:'N ()',alts:['F','N','(',')']},{k:'I',ch:'I',sub:'P',alts:['I','P']},{k:'K',ch:'K',sub:'␣',alts:['K',' ']},
+ {k:'1',ch:'1'},{k:'2',ch:'2'},{k:'3',ch:'3'},
+ {k:'LEFT',cn:'⇦',ru:'⇦',cls:'sym',hp:'hp0',tip:'Курсор влево'},{k:'DOWN',cn:'⇩',ru:'⇩',cls:'sym',hp:'hp1',tip:'Курсор вниз'},{k:'RIGHT',cn:'⇨',ru:'⇨',cls:'sym',tip:'Курсор вправо'},
+ {k:'D',ch:'D',sub:'V and',alts:['D','V','AND']},{k:'R',ch:'R',sub:'Y or',alts:['R','Y','OR']},{k:'.',ch:'.',sub:'*',alts:['.','*']},{k:'0',ch:'0'},{k:'-',ch:'−',sub:'+',alts:['-','+']},
+ {k:'DRY',cn:'<span class="ic">⏩</span><small>空运行</small>',ru:'<small>Холост.</small>',led:'dry',tip:'空运行 — холостой прогон (без резания, ускоренно)',cls:'txt'},
+ {k:'SBK',cn:'<span class="ic">▣</span><small>单段</small>',ru:'<small>Покадр.</small>',led:'single',hp:'hp2',tip:'单段 — покадровое выполнение',cls:'txt'},
+ {k:'STEP',cn:'<span class="ic">⇥</span><small>单步</small>',ru:'<small>Шаг</small>',led:'stepm',tip:'单步 — шаговый режим ручных перемещений',cls:'txt'},
+ {k:'ALTER',cn:'<span class="ic">✎</span><small>改写</small>',ru:'<small>Вст/Зам</small>',tip:'改写 — вставка / замена символов',cls:'txt'},
+ {k:'DEL',cn:'<span class="ic">⫽</span><small>删除</small>',ru:'<small>Удалить</small>',tip:'删除 — удалить символ / пустой кадр / программу',cls:'txt'},
+ {k:'ESC',cn:'Esc<small>退出</small>',ru:'Esc<small>Выход</small>',tip:'退出 — выход / отмена ввода',cls:'txt'},
+ {k:'INPUT',cn:'<span class="ic">⇥</span><small>输入</small>',ru:'<small>Ввод</small>',tip:'输入 — ввод значения',cls:'txt'},
+ {k:'ENTER',cn:'<span class="ic">↵</span><small>回车</small>',ru:'<small>Enter</small>',tip:'回车 — Enter / новый кадр',cls:'txt'},
+];
+const KM=[
+ {k:'EDIT',cn:'<span class="ic">✐</span><small>编辑</small>',ru:'<small>Редакт.</small>',led:'mEDIT',tip:'编辑 — режим редактирования (EDIT)'},
+ {k:'JOG',cn:'<span class="ic">☝</span><small>手动</small>',ru:'<small>Ручной</small>',led:'mJOG',tip:'手动 — ручной режим (JOG)'},
+ {k:'AUTO',cn:'<span class="ic">⟳</span><small>自动</small>',ru:'<small>Авто</small>',led:'mAUTO',tip:'自动 — автоматический режим (AUTO)'},
+ {k:'PAR',cn:'<span class="ic">▢</span><small>参数</small>',ru:'<small>Парам.</small>',led:'mPAR',tip:'参数 — параметры (PAR)'},
+ {k:'OFT',cn:'<span class="ic">⌖</span><small>刀补</small>',ru:'<small>Коррект.</small>',led:'mOFT',tip:'刀补 — коррекция инструмента (OFT)'},
+ {k:'DGN',cn:'<span class="ic">ⓣ</span><small>诊断</small>',ru:'<small>Диагн.</small>',led:'mDGN',tip:'诊断 — диагностика (DGN)'},
+];
+const MK=[ // [k, cn, ru, col, row, led, tip, cls]
+ ['CCW','<span class="ic">⟲</span><small>逆时针转</small>','<span class="ic">⟲</span><small>Шп. от себя</small>',2,1,'ccw','逆时针转 — пуск шпинделя (M03), вращение от оператора'],
+ ['SSTOP','<span class="ic">◎</span><small>主轴停止</small>','<small>Шп. стоп</small>',3,1,'sstop','主轴停止 — стоп шпинделя (M05)'],
+ ['CW','<span class="ic">⟳</span><small>顺时针转</small>','<span class="ic">⟳</span><small>Шп. к себе</small>',4,1,'cw','顺时针转 — пуск шпинделя (M04), вращение к оператору'],
+ ['XREF','X⊸<small>回程序零点</small>','X<small>в т.прогр.</small>',5,1,null,'X 回程序零点 — X в точку программы (P06)'],
+ ['XHOME','X⊕<small>回机床零点</small>','X<small>в ноль ст.</small>',6,1,null,'X 回机床零点 — X в ноль станка'],
+ ['ROV+','<span>∿%+</span><small>快速倍率增</small>','G00%+<small>ускор. +</small>',7,1,null,'快速倍率增 — коррекция ускоренного хода +'],
+ ['FOV+','<span>ʍʍ%+</span><small>进给倍率增</small>','F%+<small>подача +</small>',8,1,null,'进给倍率增 — коррекция подачи +'],
+ ['COOL','<span class="ic">⛲</span><small>冷却</small>','<small>СОЖ</small>',2,2,'cool','冷却 — СОЖ вкл/выкл'],
+ ['SPCHG','<span class="ic">⊘</span><small>速度转换</small>','<small>Скор. S</small>',3,2,null,'速度转换 — переключение скорости шпинделя'],
+ ['TCHG','<span class="ic">⇄</span><small>换刀</small>','<small>Смена инстр.</small>',4,2,null,'换刀 — поворот резцедержателя на следующую позицию'],
+ ['ZREF','Z⊸<small>回程序零点</small>','Z<small>в т.прогр.</small>',5,2,null,'Z 回程序零点 — Z в точку программы (P05)'],
+ ['ZHOME','Z⊕<small>回机床零点</small>','Z<small>в ноль ст.</small>',6,2,null,'Z 回机床零点 — Z в ноль станка'],
+ ['ROV-','<span>∿%−</span><small>快速倍率减</small>','G00%−<small>ускор. −</small>',7,2,null,'快速倍率减 — коррекция ускоренного хода −'],
+ ['FOV-','<span>ʍʍ%−</span><small>进给倍率减</small>','F%−<small>подача −</small>',8,2,null,'进给倍率减 — коррекция подачи −'],
+ ['RAPID','<span>∿/ʍʍ</span><small>快速/进给</small>','<small>Ускор./Под.</small>',14,1,'rapid','快速/进给 — ускоренно / рабочая подача (JOG)'],
+ ['ZY','Z/Y<small>轴转换</small>','Z/Y<small>смена оси</small>',15,1,null,'Z/Y 轴转换 — переключение оси Z/Y'],
+ ['START','<span class="ic">⏵</span><small>循环起动</small>','<small>ПУСК</small>',16,1,null,'循环起动 — ПУСК ЦИКЛА','green'],
+ ['STEPSZ','<span class="ic">⎍</span><small>步长调整</small>','<small>Шаг</small>',14,2,null,'步长调整 — размер шага 0.001/0.01/0.1/1'],
+ ['MPG','<span class="ic">◉</span><small>手脉</small>','<small>Маховик</small>',15,2,'mpg','手脉 — режим маховичка'],
+ ['HOLD','<span class="ic">⏸</span><small>循环暂停</small>','<small>ПАУЗА</small>',16,2,null,'循环暂停 — пауза подачи','yel'],
+];
+/* ---------- Значки на кнопках (контурные, как на панели GSK928TCa) ---------- */
+const WAVE='M3 11 q2.5 -6 5 0 t5 0', ZIG='M3 13 l2.5 -6 2.5 6 2.5 -6 2.5 6';
+const SPINDLE='<path d="M2 5h6v10H2z"/><path d="M8 7h3v6H8"/><path d="M11 9h3v2h-3"/>';
+const ICONS={
+  page:'<rect x="8" y="2" width="16" height="16" rx="1.5"/><path d="M11 6h10M11 9h10M11 12h10M11 15h6"/>',
+  page2:'<rect x="8" y="2" width="16" height="16" rx="1.5"/><path d="M11 5h10M11 8h10M11 11h10"/><path d="M11 14.5h10" stroke-dasharray="2 1.5"/>',
+  up:'<path d="M16 2 L25 10.5 H20 V18 H12 V10.5 H7 Z"/>',
+  down:'<path d="M16 18 L25 9.5 H20 V2 H12 V9.5 H7 Z"/>',
+  left:'<path d="M4 10 L13 2 V6.5 H28 V13.5 H13 V18 Z"/>',
+  right:'<path d="M28 10 L19 2 V6.5 H4 V13.5 H19 V18 Z"/>',
+  dry:'<path d="M3 3 H21 L28 10 L21 17 H3 Z"/><path d="M6 11.5 q2 -5.5 4 0 t4 0 t4 0"/>',
+  sbk:'<rect x="5" y="3" width="9" height="14"/><path d="M7.5 7h4M7.5 10h4M7.5 13h4"/><path d="M17 10h9M22.5 6.5l3.5 3.5-3.5 3.5"/>',
+  step:'<path d="M3 4 L12 10 L3 16 Z"/><path d="M29 4 L20 10 L29 16 Z"/><path d="M16 2v16"/>',
+  alter:'<path d="M5 15 L19 4 M13 4 L27 15"/><path d="M5 4 L27 15" stroke-width="1.1"/><path d="M4 18h24"/>',
+  del:'<path d="M6 18 L14 2 M12 18 L20 2 M18 18 L26 2"/>',
+  input:'<rect x="18" y="3" width="11" height="14" rx="1"/><path d="M2 10h17M14.5 6.5l4 3.5-4 3.5"/>',
+  enter:'<path d="M27 3v8.5H7"/><path d="M11.5 7l-4.5 4.5 4.5 4.5"/>',
+  edit:'<path d="M4 3 H21 L28 10 L21 17 H4 Z"/><path d="M9 6.5 h8 l-8 7 h8"/><path d="M11.5 10 h4" stroke-width="1.2"/>',
+  hand:'<path d="M11 18 V9 a1.5 1.5 0 0 1 3 0 V3.5 a1.5 1.5 0 0 1 3 0 V8 a1.5 1.5 0 0 1 3 0 V9.5 a1.5 1.5 0 0 1 3 0 V14 a4 4 0 0 1 -4 4 Z"/><path d="M11 12 L8 9.5 a1.5 1.5 0 0 0 -2 2 L11 17"/>',
+  auto:'<path d="M17 10 a1.2 1.2 0 1 1 -2 -0.5 a3 3 0 1 1 5 1.5 a5.2 5.2 0 1 1 -9.5 -2.5 a7.5 7.5 0 1 1 13 4"/>',
+  par:'<rect x="7" y="2" width="18" height="16" rx="2"/><rect x="11.5" y="6" width="9" height="8" rx="1"/>',
+  oft:'<rect x="4" y="3" width="6" height="10"/><path d="M5 13 L7 17 L9 13"/><path d="M13 10h13M22.5 6.5l3.5 3.5-3.5 3.5"/><path d="M28 4v12"/>',
+  dgn:'<circle cx="16" cy="10" r="8"/><path d="M12 6.5h8M16 6.5v8"/>',
+  spCCW:SPINDLE+'<path d="M28 14.5 A5.5 5.5 0 1 0 19 13"/><path d="M19 13 l-0.5 -4 M19 13 l3.6 -1.4"/>',
+  spCW:SPINDLE+'<path d="M19 14.5 A5.5 5.5 0 1 1 28 13"/><path d="M28 13 l0.5 -4 M28 13 l-3.6 -1.4"/>',
+  spStop:SPINDLE+'<circle cx="23" cy="10" r="5"/>',
+  xref:'<text x="1" y="15" class="t">X</text><path d="M11 10h7M15.5 7.5 L18 10 15.5 12.5"/><path d="M25 4.5 L30.5 10 25 15.5 19.5 10 Z"/>',
+  xhome:'<text x="1" y="15" class="t">X</text><path d="M11 10h6M14.5 7.5 L17 10 14.5 12.5"/><circle cx="24.5" cy="10" r="5.5"/><path d="M24.5 3v14M17.5 10h14"/>',
+  zref:'<text x="0" y="15" class="t s">Z/Y</text><path d="M15 10h4M17 8 L19 10 17 12"/><path d="M25.5 4.5 L31 10 25.5 15.5 20 10 Z"/>',
+  zhome:'<text x="0" y="15" class="t s">Z/Y</text><path d="M15 10h3M16.5 8 L18 10 16.5 12"/><circle cx="25" cy="10" r="5.5"/><path d="M25 3v14M18.5 10h13"/>',
+  rovp:`<path d="${WAVE}"/><text x="15" y="15" class="t">%+</text>`,
+  rovm:`<path d="${WAVE}"/><text x="15" y="15" class="t">%−</text>`,
+  fovp:`<path d="${ZIG}"/><text x="16" y="15" class="t">%+</text>`,
+  fovm:`<path d="${ZIG}"/><text x="16" y="15" class="t">%−</text>`,
+  rapfeed:`<path d="${WAVE}"/><path d="M14.5 16 L17.5 4"/><path d="M18 13 l2.2 -6 2.2 6 2.2 -6 2.2 6"/>`,
+  zy:'<text x="3" y="15" class="t">Z/Y</text>',
+  start:'<rect x="8" y="1.5" width="16" height="17" rx="2"/><path d="M13.5 5.5 L21 10 L13.5 14.5 Z" class="f"/>',
+  hold:'<rect x="8" y="1.5" width="16" height="17" rx="2"/><path d="M13 5.5v9M19 5.5v9" stroke-width="2.6"/>',
+  cool:'<path d="M3 4 L13 9 L11.5 12 L1.5 7 Z"/><path d="M17 9.5 q2 3 0 4.5 q-2 -1.5 0 -4.5Z M23 5.5 q2 3 0 4.5 q-2 -1.5 0 -4.5Z M24 13 q2 3 0 4.5 q-2 -1.5 0 -4.5Z"/>',
+  spchg:'<circle cx="16" cy="10" r="7.5"/><path d="M10.5 15.5 L21.5 4.5"/><path d="M16 10 l-3 -3" stroke-width="1"/>',
+  tchg:'<rect x="3" y="5" width="9" height="10"/><path d="M12 8h5v4h-5"/><path d="M21 4.5 a6 6 0 1 1 0 11"/><path d="M21 15.5 l2.8 -2.2 M21 15.5 l3 1.6"/>',
+  stepsz:'<path d="M2 15h5V5h5v10h5V5h5v10h5"/><path d="M2 18h28" stroke-width="1"/>',
+  mpg:'<circle cx="16" cy="10" r="8.5"/><circle cx="16" cy="10" r="3"/><circle cx="21.5" cy="5.5" r="1.6" class="f"/>',
+};
+// уточнение по фото пульта (второй снимок)
+{
+  const SP='<path d="M1 10h4"/><path d="M5 4h6v12H5"/><path d="M11 6.5h2.5v7H11"/>';           // шпиндель «=⊐|»
+  const ZZ='M2 6 l2 8 2 -8 2 8 2 -8 2 8 2 -8';                                                  // «WW» подача
+  const WV='M2 12 q2 -8 4 0 t4 0';                                                              // «∿∿» ускоренно
+  const SMX=(t,x)=>`<text x="${x||1}" y="7.5" class="t xs">${t}</text>`;
+  const PZERO='<path d="M10 13h7M14.5 10.5 L17 13 14.5 15.5"/><path d="M24 7.5 L29.5 13 24 18.5 18.5 13 Z"/><circle cx="24" cy="13" r="1.4" class="f"/>';
+  const MZERO='<path d="M10 13h6M13.5 10.5 L16 13 13.5 15.5"/><circle cx="23" cy="13" r="5.3"/><path d="M23 13 V7.7 A5.3 5.3 0 0 1 28.3 13 Z" class="f"/><path d="M23 13 V18.3 A5.3 5.3 0 0 1 17.7 13 Z" class="f"/>';
+  Object.assign(ICONS,{
+    page:'<rect x="7" y="2.5" width="18" height="15" rx="1"/><path d="M10 6.5h12M10 9.5h12M10 12.5h12"/><path d="M7 5.5h-2v12h17v-0.5" stroke-width="1.2"/>',
+    page2:'<path d="M7 2.5h18v10l-5 5H7Z"/><path d="M20 17.5v-5h5"/><path d="M10 6.5h12M10 9.5h12M10 12.5h7"/>',
+    up:'<path d="M16 1.5 L25.5 10.5 H20.5 V18.5 H11.5 V10.5 H6.5 Z"/>',
+    down:'<path d="M16 18.5 L25.5 9.5 H20.5 V1.5 H11.5 V9.5 H6.5 Z"/>',
+    left:'<path d="M3 10 L12.5 1.5 V6.5 H29 V13.5 H12.5 V18.5 Z"/>',
+    right:'<path d="M29 10 L19.5 1.5 V6.5 H3 V13.5 H19.5 V18.5 Z"/>',
+    dry:'<path d="M3 3.5 H20 L26 10 L20 16.5 H3 Z"/><path d="M6 12 q1.7 -6 3.4 0 t3.4 0 t3.4 0" stroke-width="2"/>',
+    sbk:'<path d="M5 3.5 H19 L25 10 L19 16.5 H5 Z"/><path d="M9 7 h6 v6 h-6" stroke-width="2"/>',
+    step:'<path d="M2 4v12"/><path d="M5 4 L13.5 10 L5 16Z"/><path d="M27 4 L18.5 10 L27 16Z"/><path d="M30 4v12"/><path d="M16 4v12" stroke-dasharray="2 2"/>',
+    alter:'<path d="M9 3 C12 7 20 13 23 17"/><path d="M23 3 C20 7 12 13 9 17"/><path d="M9 3 q-3 2 0 4" /><path d="M8 17 h4M20 3h4" stroke-width="1.2"/>',
+    del:'<path d="M5 15 L21 3" stroke-width="2.2"/><path d="M11 17 L27 5" stroke-width="2.2"/>',
+    input:'<path d="M14 3H7v14h7"/><path d="M28 10H12 M16.5 5.5 L12 10 16.5 14.5"/>',
+    enter:'<path d="M26 3v9H9"/><path d="M13 7.5 L8 12 13 16.5 Z" class="f"/>',
+    edit:'<path d="M4 3.5 H21 L27 10 L21 16.5 H4 Z"/><path d="M10 6.5 h7 l-7 7 h7" stroke-width="2"/><path d="M11.5 10h5"/>',
+    hand:'<path d="M5 12 C6 9 9 8 12 8 L22 7.5 a1.4 1.4 0 0 1 0 2.8 L16 10.5 M15 10.5 L25 10.5 a1.4 1.4 0 0 1 0 2.8 L16 13.3 M16 13.3 L24 13.3 a1.3 1.3 0 0 1 0 2.6 L16 16 M16 16 L21 16 a1.2 1.2 0 0 1 0 2.4 L11 18.4 C8 18.4 6 17 5 15"/><path d="M12 8 L9 3.5 a1.3 1.3 0 0 1 2.2 -1.3 L15 8"/>',
+    auto:'<path d="M17 10.5 a1.3 1.3 0 1 1 -1.8 -1.3 a3.2 3.2 0 1 1 3.8 3.6 a5.4 5.4 0 1 1 1.6 -7.6 a7.6 7.6 0 1 1 -11 1" stroke-width="1.9"/>',
+    par:'<rect x="7.5" y="1.5" width="17" height="17" rx="2.5"/><rect x="11.5" y="5.5" width="9" height="9" rx="1"/>',
+    oft:'<rect x="3" y="4" width="5" height="12"/><path d="M4 8 L7 5 M4 11 L7 8 M4 14 L7 11" stroke-width="1"/><circle cx="12" cy="10" r="2" class="f"/><path d="M14 10h13M23.5 6.5 L27 10 23.5 13.5"/><path d="M29 5v10"/>',
+    dgn:'<circle cx="16" cy="10" r="8.3"/><path d="M11.5 6h9M16 6v9.5" stroke-width="2"/>',
+    spCCW:SP+'<path d="M27.5 16 A6 6 0 1 0 19 13.5"/><path d="M19 13.5 l-1 -4 M19 13.5 l4 -0.8"/>',
+    spCW:SP+'<path d="M18.5 16 A6 6 0 1 1 27 13.5"/><path d="M27 13.5 l1 -4 M27 13.5 l-4 -0.8"/>',
+    spStop:SP+'<circle cx="23" cy="10" r="5.5"/>',
+    xref:SMX('X',3)+PZERO, xhome:SMX('X',3)+MZERO,
+    zref:SMX('Z/Y',0)+PZERO, zhome:SMX('Z/Y',0)+MZERO,
+    rovp:`<path d="${WV}"/><text x="13" y="14.5" class="t">%+</text>`,
+    rovm:`<path d="${WV}"/><text x="13" y="14.5" class="t">%−</text>`,
+    fovp:`<path d="${ZZ}"/><text x="17" y="14.5" class="t">%+</text>`,
+    fovm:`<path d="${ZZ}"/><text x="17" y="14.5" class="t">%−</text>`,
+    rapfeed:`<path d="${WV}"/><path d="M12 16 L15 4"/><path d="M15.5 6 l1.8 8 1.8 -8 1.8 8 1.8 -8 1.8 8 1.8 -8" stroke-width="1.8"/>`,
+    zy:'<text x="4" y="15.5" class="t l">Z/Y</text>',
+    start:'<rect x="9" y="3" width="14" height="14" rx="1.5"/><path d="M14 6.5v7M18 6.5v7" stroke-width="2"/><path d="M6 6 V2.5 H9.5 M26 14 V17.5 H22.5"/><path d="M5 4.5 L6 2.5 7 4.5 M25 15.5 L26 17.5 27 15.5" stroke-width="1.2"/>',
+    hold:'<rect x="9" y="3" width="14" height="14" rx="1.5"/><path d="M13 7 L19 13 M19 7 L13 13" stroke-width="1.4"/><path d="M6 6 V2.5 H9.5 M26 14 V17.5 H22.5 M26 6 V2.5 H22.5 M6 14 V17.5 H9.5"/>',
+    cool:'<path d="M9 2h6M12 2v11M9.5 13h5v3h-5z"/><path d="M19 4 l-3 7 M22 4 l-3 7 M25 4 l-3 7" stroke-width="1.3"/><path d="M12 18.5 v0.5" stroke-width="2"/>',
+    spchg:'<circle cx="16" cy="11" r="7.5"/><text x="11.2" y="14.5" class="t xs">HL</text><path d="M16 11 L23 2.5" stroke-width="1.6"/>',
+    tchg:'<rect x="5" y="4" width="9" height="12"/><path d="M5 16 L14 4"/><path d="M17.5 5 L26.5 15 M26.5 5 L17.5 15" stroke-width="1.8"/><path d="M8 4 V1.5 h3 V4"/>',
+    stepsz:'<path d="M2 17h8V10h7v7h8" stroke-width="1.8"/><path d="M13.5 8V2 M11 4.5 L13.5 2 16 4.5" stroke-width="1.8"/>',
+    mpg:'<circle cx="16" cy="10" r="8.3"/><circle cx="16" cy="10" r="5"/><path d="M14 12.5 V9 a2 2 0 0 1 4 0 V12.5" stroke-width="1.5"/>',
+  });
+}
+const IC=n=>`<svg class="kic" viewBox="0 0 32 20">${ICONS[n]}</svg>`;
+const KICON={PGUP:'page',PGDN:'page2',UP:'up',DOWN:'down',LEFT:'left',RIGHT:'right',DRY:'dry',SBK:'sbk',STEP:'step',ALTER:'alter',DEL:'del',INPUT:'input',ENTER:'enter',
+  EDIT:'edit',JOG:'hand',AUTO:'auto',PAR:'par',OFT:'oft',DGN:'dgn',
+  CCW:'spCCW',SSTOP:'spStop',CW:'spCW',XREF:'xref',XHOME:'xhome',ZREF:'zref',ZHOME:'zhome','ROV+':'rovp','ROV-':'rovm','FOV+':'fovp','FOV-':'fovm',
+  COOL:'cool',SPCHG:'spchg',TCHG:'tchg',RAPID:'rapfeed',ZY:'zy',START:'start',STEPSZ:'stepsz',MPG:'mpg',HOLD:'hold'};
+const smallOf=s=>{ const m=/<small>([\s\S]*?)<\/small>/.exec(s||''); return m?`<small>${m[1]}</small>`:''; };
+KP.concat(KM).forEach(d=>{ const n=KICON[d.k]; if(!n) return; d.cn=IC(n)+smallOf(d.cn); d.ru=IC(n)+smallOf(d.ru); d.cls=(d.cls||'').replace('sym','')+' icon'; });
+MK.forEach(a=>{ const n=KICON[a[0]]; if(!n) return; a[1]=IC(n)+smallOf(a[1]); a[2]=IC(n)+smallOf(a[2]); });
+const MK_HP={ZY:'hp6',STEPSZ:'hp5',MPG:'hp4',HOLD:'hp3'};
+KP.find(d=>d.k==='DRY').hp='↖<br>行首';
+KP.find(d=>d.k==='STEP').hp='↘<br>行尾';
+KP.find(d=>d.k==='K').sub='⌴';
+KP.forEach(d=>{ if(/^[0-9]$/.test(d.k)) d.cls='num'; });
+function buildKeys(){
+  const kg=$('#kgrid'); kg.innerHTML='';
+  const mk=(d,el)=>{
+    const ru=S.lang==='ru';
+    // буквенные клавиши как на пульте: крупная буква сверху, второй символ снизу справа
+    let inner = d.ch!==undefined
+      ? (d.sub ? (()=>{ const p=d.sub.split(' '); const al= p.length>1?'sp': (['P','⌴'].includes(d.sub)?'ctr':'rt');
+                 return `<span class="big">${d.ch}</span><span class="sub2 ${al}">${p.map(x=>`<i>${x}</i>`).join('')}</span>`; })()
+               : `<span class="dig">${d.ch}</span>`)
+      : (ru&&d.ru? d.ru : d.cn);
+    if(d.k==='RESET') inner='<span class="rs1">//</span><span class="rs2">RESET</span><span class="rs3">//</span>';
+    el.innerHTML=(d.led?'<span class="led" data-led="'+d.led+'"></span>':'')+inner+(d.hp?`<span class="hp">${d.hp}</span>`:'');
+    el.className='key '+(d.cls||''); el.dataset.tip=d.tip|| (d.alts? `${d.alts.join(' / ')} — повторное нажатие перебирает символы` : d.ch);
+  };
+  KP.forEach(d=>{ const el=document.createElement('div'); mk(d,el); kg.appendChild(el);
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(d.ch!==undefined) typeChar(d.alts?d.alts[0]:d.k,d.k,d.alts); else key(d.k); }); });
+  const km=$('#kmodes'); km.innerHTML='';
+  KM.forEach(d=>{ const el=document.createElement('div'); mk(d,el); el.classList.add('txt'); km.appendChild(el); el.addEventListener('pointerdown',e=>{e.preventDefault();key(d.k);}); });
+  const mm=$('#mkeys'); mm.innerHTML='<div class="usb" style="grid-column:1"></div>';
+  MK.forEach(([k,cn,ru,col,row,led,tip,cls])=>{
+    const el=document.createElement('div'); el.className='key txt '+(cls||'');
+    el.innerHTML=(led?`<span class="led" data-led="${led}"></span>`:'')+(S.lang==='ru'?ru:cn)+(MK_HP[k]?`<span class="hp">${MK_HP[k]}</span>`:'');
+    el.style.gridColumn=col; el.style.gridRow=row; el.dataset.tip=tip;
+    el.addEventListener('pointerdown',e=>{e.preventDefault();mkey(k);}); mm.appendChild(el);
+  });
+  // крестовина
+  const J=[['-X','−X',11,1,'X',-1],['+X','+X',11,2,'X',1],['-Z','−Z/−Y',10,'1 / 3','Z',-1],['+Z','+Z/+Y',12,'1 / 3','Z',1]];
+  J.forEach(([k,l,col,row,ax,dir])=>{
+    const el=document.createElement('div'); el.className='key num'; el.style.fontSize='19px'; el.style.fontWeight='300'; el.style.color='#2a2a2a'; el.innerHTML=l; el.style.gridColumn=col; el.style.gridRow=row;
+    if(typeof row==='string') el.style.alignSelf='center';
+    el.dataset.tip=`${l} — ручное перемещение (удерживайте)`;
+    el.addEventListener('pointerdown',e=>{e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} jogPress(ax,dir);});
+    el.addEventListener('pointerup',jogRelease); el.addEventListener('pointercancel',jogRelease); el.addEventListener('lostpointercapture',jogRelease);
+    mm.appendChild(el);
+  });
+  $('#langBtn').innerHTML= '🌐 <span class="lng">Подписи кнопок: </span>'+(S.lang==='ru' ? 'Русский → 中文' : '中文 → Русский');
+}
+function updLeds(){
+  const st={dry:S.dry,single:S.single,stepm:S.jog.mode==='step',cw:S.spindle===-1,ccw:S.spindle===1,sstop:S.spindle===0,cool:S.coolant,rapid:S.jog.rapid,mpg:S.jog.mode==='mpg'};
+  MODES.forEach(m=>st['m'+m]=S.mode===m);
+  document.querySelectorAll('[data-led]').forEach(l=>l.classList.toggle('on',S.power&&!!st[l.dataset.led]));
+  $('#pumpBtn').classList.toggle('lit',S.coolant);
+  updMPG(); updSpdSw();
+  $('#lampBtn').classList.toggle('lit',S.lamp);
+  $('#pwrOn').classList.toggle('lit',S.power);
+}
+
+/* ---------- Физическая клавиатура ПК ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA') return;
+  if($('#help').classList.contains('show')){ if(e.key==='Escape') $('#help').classList.remove('show'); return; }
+  if($('#tdlg').classList.contains('show')){ if(e.key==='Escape') $('#tdlg').classList.remove('show'); return; }
+  const k=e.key;
+  const map={ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT',PageUp:'PGUP',PageDown:'PGDN',Enter:'ENTER',Escape:'ESC',Delete:'DEL',Backspace:'BKSP',Insert:'ALTER',F1:'EDIT',F2:'JOG',F3:'AUTO',F4:'PAR',F5:'OFT',F6:'DGN'};
+  if(map[k]){ e.preventDefault(); key(map[k]); return; }
+  if(e.ctrlKey||e.altKey||e.metaKey) return;
+  if(k.length===1 && /[A-Za-z0-9.\-+ ()=<>;/*]/.test(k)){ e.preventDefault(); typeChar(k.toUpperCase(),null,null); }
+});
+
+/* ---------- Нижние кнопки, маховичок ---------- */
+$('#estop').addEventListener('click',()=>{
+  S.estop=!S.estop; $('#estop').classList.toggle('pressed',S.estop);
+  if(S.estop){ run=null; jogHold=null; S.spindle=0; S.coolant=false; S.alarm='Аварийный стоп (E-STOP). Отожмите кнопку и нажмите RESET'; }
+  else info('Кнопка отжата — нажмите RESET');
+});
+$('#pwrOn').addEventListener('click',()=>{ if(!S.power){ S.power=true; S.mode='EDIT'; S.edOpen=false; S.alarm=''; info('GSK928TCa готов'); } });
+$('#pwrOff').addEventListener('click',()=>{ S.power=false; run=null; jogHold=null; S.spindle=0; S.coolant=false; save(); });
+$('#lampBtn').addEventListener('click',()=>{ S.lamp=!S.lamp; });
+$('#pumpBtn').addEventListener('click',()=>{ if(S.power) S.coolant=!S.coolant; });
+/* ---------- Маховичок (MPG): щелчки-фиксации, ось, цена деления ---------- */
+const MPG_AX=['OFF','X','Z'], MPG_MUL=[1,10,100,1000];
+const mulLbl=m=>({1:'0.001',10:'0.01',100:'0.1',1000:'1.0'})[m]||'0.001';
+let mpgDet=0; // сколько щелчков повернули (для поворота колеса)
+const swAng=(i,n)=>(-60+120*i/(n-1));
+function buildMPG(host){
+  const lbls=(arr,fmt)=>arr.map((a,i)=>{ const an=swAng(i,arr.length)*Math.PI/180; return `<span class="lb" data-v="${a}" style="left:${39+30*Math.sin(an)}px;top:${44-31*Math.cos(an)}px">${fmt(a)}</span>`; }).join('');
+  let nums=''; for(let k=0;k<10;k++){ const an=k*36*Math.PI/180; nums+=`<span class="num" style="left:${50+38*Math.sin(an)}%;top:${50-38*Math.cos(an)}%">${k*10}</span>`; }
+  host.innerHTML=`<div class="face">
+    <div class="rsw" data-sw="ax" title="Выбор оси маховичка">${lbls(MPG_AX,a=>a)}<div class="kb"></div><div class="tt">ОСЬ</div></div>
+    <div><div class="mwheel" title="Крутите: тяните по кругу или колесом мыши. Каждый щелчок — один шаг"><div class="ptr"></div><div class="rot"><div class="disc">${nums}<div class="grip"></div></div></div></div><div class="mpgCap">МАХОВИЧОК (手脉)</div></div>
+    <div class="mpgStep"><div class="key txt icon stepcopy" title="步长调整 — размер шага: 0.001 / 0.01 / 0.1 / 1.0 мм (та же кнопка, что на пульте)">${IC('stepsz')}<small class="stl">步长调整</small></div><div class="mpgStepVal"></div></div>
+  </div>`;
+  host.querySelectorAll('.rsw').forEach(sw=>sw.addEventListener('click',e=>{
+    const lb=e.target.closest('.lb'), isAx=sw.dataset.sw==='ax';
+    const arr=isAx?MPG_AX:MPG_MUL, cur=isAx?S.jog.axis:S.jog.mul;
+    let v= lb? (isAx?lb.dataset.v:+lb.dataset.v) : arr[(arr.indexOf(cur)+1)%arr.length];
+    if(isAx){ S.jog.axis=v; info(v==='OFF'?'Маховичок выключен (OFF)':`Маховичок: ось ${v}`); }
+    else { S.jog.mul=v; info(`Маховичок: ${mulLbl(v)} мм за щелчок`); }
+    tickSound(); updMPG(); }));
+  host.querySelector('.stepcopy').addEventListener('pointerdown',e=>{ e.preventDefault(); mkey('STEPSZ'); tickSound(); });
+  const wh=host.querySelector('.mwheel');
+  wh.addEventListener('wheel',e=>{ e.preventDefault(); mpgPulse(e.deltaY<0?1:-1); },{passive:false});
+  let drag=null;
+  wh.addEventListener('pointerdown',e=>{ e.preventDefault(); const r=wh.getBoundingClientRect(); drag={cx:r.left+r.width/2,cy:r.top+r.height/2,a:null,acc:0}; wh.setPointerCapture(e.pointerId); });
+  wh.addEventListener('pointermove',e=>{ if(!drag) return; const a=Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)*180/Math.PI;
+    if(drag.a!==null){ let d=a-drag.a; if(d>180)d-=360; if(d<-180)d+=360; drag.acc+=d; while(Math.abs(drag.acc)>=3.6){ const s=Math.sign(drag.acc); mpgPulse(s); drag.acc-=s*3.6; } } drag.a=a; });
+  const end=()=>drag=null; wh.addEventListener('pointerup',end); wh.addEventListener('pointercancel',end);
+}
+function updMPG(){
+  document.querySelectorAll('.mpgHost').forEach(h=>{
+    h.querySelectorAll('.rsw').forEach(sw=>{ const isAx=sw.dataset.sw==='ax', arr=isAx?MPG_AX:MPG_MUL, cur=isAx?S.jog.axis:S.jog.mul;
+      sw.querySelectorAll('.lb').forEach(l=>l.classList.toggle('on',String(cur)===l.dataset.v));
+      sw.querySelector('.kb').style.transform=`rotate(${swAng(Math.max(0,arr.indexOf(cur)),arr.length)}deg)`; });
+    h.querySelector('.rot').style.transform=`rotate(${mpgDet*3.6}deg)`;
+    const sv=h.querySelector('.mpgStepVal'); if(sv){ const t=`${mulLbl(S.jog.mul)} мм`; if(sv.textContent!==t) sv.textContent=t; }
+    const sl=h.querySelector('.stl'); if(sl){ const t=S.lang==='ru'?'Шаг':'步长调整'; if(sl.textContent!==t) sl.textContent=t; }
+  });
+}
+let actx=null, lastTick=0;
+function tickSound(){
+  const now=performance.now(); if(now-lastTick<12) return; lastTick=now;
+  try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const t=actx.currentTime;
+    const o=actx.createOscillator(), g=actx.createGain(); o.type='square';
+    o.frequency.setValueAtTime(2200,t); o.frequency.exponentialRampToValueAtTime(500,t+0.012);
+    g.gain.setValueAtTime(0.06,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.02);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t+0.025); }catch(e){}
+  if(navigator.vibrate) try{ navigator.vibrate(7); }catch(e){}
+}
+function mpgPulse(n){
+  mpgDet+=n; tickSound(); updMPG();
+  if(!S.power) return;
+  if(S.jog.axis==='OFF'){ info('Маховичок: переключатель ОСЬ в положении OFF — выберите X или Z'); return; }
+  if(S.estop||S.alarm){ info('Сначала устраните аварию (RESET)'); return; }
+  if(run||toolAnim) return;
+  if(S.mode!=='JOG') setMode('JOG');
+  if(S.jog.mode!=='mpg'){ S.jog.mode='mpg'; info('Режим маховичка (手脉)'); }
+  // как на вашем станке: по часовой — суппорт вперёд (к детали: −Z к патрону, −X к оси), против часовой — назад
+  const amt=-n*0.001*S.jog.mul*(S.jog.axis==='X'?XR():1); // по X в радиусе: щелчок 0.01 = 0.01 на сторону
+  pendingJog = pendingJog&&pendingJog.axis===S.jog.axis ? {axis:S.jog.axis,amt:pendingJog.amt+amt} : {axis:S.jog.axis,amt};
+}
+buildMPG($('#mpgPanel')); buildMPG($('#mpgMach'));
+
+/* ---------- Подсказки ---------- */
+const tipEl=$('#tip');
+document.addEventListener('mouseover',e=>{ const t=e.target.closest('[data-tip]'); if(t){ tipEl.textContent=t.dataset.tip; tipEl.style.display='block'; } else tipEl.style.display='none'; });
+document.addEventListener('mousemove',e=>{ tipEl.style.left=(e.clientX+14)+'px'; tipEl.style.top=(e.clientY+16)+'px'; });
+
+/* =====================================================================
+   ГРАФИКА СТАНКА
+   ===================================================================== */
+const cv=$('#cv'), ctx=cv.getContext('2d');
+let view={sc:3.4, ox:0, oy:0, auto:true};
+function fitView(){
+  const W=cv.clientWidth, H=cv.clientHeight;
+  const zMin=-stock.L-64, zMax=Math.max(60,S.par.P05)+TU+CAR_HALF+6;
+  const rTop=-58, rBot=CAR_R2+4;
+  view.sc=Math.min(W/(zMax-zMin), H/(rBot-rTop))*0.84; // чуть отдалено, с запасом по краям
+  view.ox=-zMin*view.sc + (W-(zMax-zMin)*view.sc)/2;
+  view.oy=-rTop*view.sc + (H-(rBot-rTop)*view.sc)/2;
+}
+function resize(){ const d=window.devicePixelRatio||1; cv.width=cv.clientWidth*d; cv.height=cv.clientHeight*d; ctx.setTransform(d,0,0,d,0,0); }
+const X=z=>view.ox+z*view.sc, Y=r=>view.oy+r*view.sc;
+
+function draw(){
+  const W=cv.clientWidth, H=cv.clientHeight, sc=view.sc;
+  // фон
+  const lampK=S.lamp?1:0.45;
+  const bg=ctx.createLinearGradient(0,0,0,H); bg.addColorStop(0,`rgba(${90*lampK|0},${78*lampK|0},${45*lampK|0},1)`); bg.addColorStop(1,`rgba(${40*lampK|0},${35*lampK|0},${25*lampK|0},1)`);
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  drawBed(); drawSlides(); // салазки ниже оси шпинделя — рисуем под заготовкой
+  // ось шпинделя
+  ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.setLineDash([10,4,2,4]); ctx.beginPath(); ctx.moveTo(0,Y(0)); ctx.lineTo(W,Y(0)); ctx.stroke(); ctx.setLineDash([]);
+  const L=stock.L, R0=stock.D/2, zc=-L;
+  // ---- патрон
+  const chR=Math.max(50,R0+22);
+  let g=ctx.createLinearGradient(0,Y(-chR),0,Y(chR)); g.addColorStop(0,'#3a3d42'); g.addColorStop(.45,'#9aa0a8'); g.addColorStop(1,'#2b2d31');
+  ctx.fillStyle=g; ctx.fillRect(X(zc-60),Y(-chR),36*sc,2*chR*sc);
+  ctx.fillRect(X(zc-24),Y(-chR+4),12*sc,(2*chR-8)*sc);
+  ctx.fillStyle='#2a2c30'; ctx.fillRect(X(zc-90),Y(-chR-6),30*sc,(2*chR+12)*sc);
+  // заготовка внутри кулачков
+  drawCyl(X(zc-12),X(zc),R0,'#d9d4c7');
+  // кулачки — заготовка зажата, кулачки стоят на месте (вращение — только блики на корпусе)
+  for(const sg of [-1,1]){
+    const y1=Y(sg*R0), y2=Y(sg*(R0+16));
+    ctx.fillStyle='#8b929b'; ctx.fillRect(X(zc-12),Math.min(y1,y2),10*sc,Math.abs(y2-y1));
+    ctx.strokeStyle='#2c2f34'; ctx.strokeRect(X(zc-12),Math.min(y1,y2),10*sc,Math.abs(y2-y1));
+    ctx.fillStyle='rgba(0,0,0,.4)';
+    for(let st=0;st<3;st++){ const yy=Y(sg*(R0+4+st*4)); ctx.fillRect(X(zc-12),yy,10*sc,1.5); }
+  }
+  if(S.rpmVis>5){
+    ctx.save(); ctx.beginPath(); ctx.rect(X(zc-60),Y(-chR),36*sc,2*chR*sc); ctx.clip();
+    ctx.strokeStyle='rgba(255,255,255,.16)'; ctx.lineWidth=3;
+    for(let k=0;k<5;k++){ const y=Y(chR*Math.cos(spAng*2+k*Math.PI/2.5)); ctx.beginPath(); ctx.moveTo(X(zc-60),y); ctx.lineTo(X(zc-24),y); ctx.stroke(); }
+    ctx.restore(); ctx.lineWidth=1;
+  }
+  // ---- заготовка
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(X(zc),Y(0));
+  for(let i=0;i<stock.n;i++){ ctx.lineTo(X(zAt(i)-DZ/2),Y(-stock.o[i])); ctx.lineTo(X(zAt(i)+DZ/2),Y(-stock.o[i])); }
+  ctx.lineTo(X(zAt(stock.n-1)+DZ/2),Y(0));
+  for(let i=stock.n-1;i>=0;i--){ ctx.lineTo(X(zAt(i)+DZ/2),Y(stock.o[i])); ctx.lineTo(X(zAt(i)-DZ/2),Y(stock.o[i])); }
+  ctx.closePath();
+  g=ctx.createLinearGradient(0,Y(-R0),0,Y(R0)); g.addColorStop(0,'#8f8a7e'); g.addColorStop(.35,'#f4f1e8'); g.addColorStop(.55,'#e8e3d6'); g.addColorStop(1,'#77736a');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.clip();
+  if(S.rpmVis>5){ ctx.strokeStyle='rgba(0,0,0,.08)'; ctx.lineWidth=2; for(let k=0;k<6;k++){ const y=Y(R0*Math.cos(spAng*2+k*Math.PI/3)); ctx.beginPath(); ctx.moveTo(X(zc),y); ctx.lineTo(X(EXT),y); ctx.stroke(); } }
+  ctx.restore();
+  ctx.strokeStyle='rgba(60,55,45,.7)'; ctx.lineWidth=1; ctx.stroke();
+  // падающая деталь
+  if(falling){
+    falling.t+=1/60; falling.vy+=600/60*0.016*60; falling.y+=falling.vy/60; falling.rot+=0.02;
+    ctx.save(); const cz=X(falling.z0+falling.prof.length*DZ/2), cy=Y(0)+falling.y;
+    ctx.translate(cz,cy); ctx.rotate(falling.rot); ctx.translate(-cz,-Y(0));
+    ctx.beginPath(); ctx.moveTo(X(falling.z0),Y(0));
+    falling.prof.forEach((o,j)=>ctx.lineTo(X(falling.z0+j*DZ),Y(-o)));
+    for(let j=falling.prof.length-1;j>=0;j--) ctx.lineTo(X(falling.z0+j*DZ),Y(falling.prof[j]));
+    ctx.closePath(); ctx.fillStyle='#ece7da'; ctx.fill(); ctx.strokeStyle='#666'; ctx.stroke(); ctx.restore();
+    if(falling.y>H) falling=null;
+  }
+  // нулевая точка программы
+  { const o=curOff(); const g0=TOOLS[S.tool-1].g; const zW=o.z+S.w.z+g0.z+MR().z, xW=o.x+S.w.x+g0.x+MR().x;
+    ctx.strokeStyle='#4af'; ctx.lineWidth=1.5; const px=X(zW), py=Y(xW/2);
+    ctx.beginPath(); ctx.arc(px,py,6,0,Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(px-10,py); ctx.lineTo(px+10,py); ctx.moveTo(px,py-10); ctx.lineTo(px,py+10); ctx.stroke();
+    ctx.fillStyle='#4af'; ctx.font='11px Consolas'; ctx.fillText('W (X0 Z0)',px+8,py-8); }
+  // траектория
+  if($('#trace').checked && trace.length>1){
+    for(let i=1;i<trace.length;i++){ const a=trace[i-1],b=trace[i];
+      ctx.strokeStyle= b.r? 'rgba(255,90,90,.7)':'rgba(90,255,120,.85)'; ctx.setLineDash(b.r?[4,3]:[]); ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(X(a.z),Y(a.x/2)); ctx.lineTo(X(b.z),Y(b.x/2)); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  // СОЖ
+  drawCoolant();
+  // револьверная головка
+  drawTurret();
+  // стружка
+  chips.forEach(c=>{ ctx.save(); ctx.translate(X(c.z),Y(c.r)); ctx.rotate(c.rot); ctx.strokeStyle=`rgba(245,245,238,${Math.min(1,c.life)})`; ctx.lineWidth=1.8; ctx.beginPath(); ctx.arc(0,0,c.sz||3,0,4.2); ctx.stroke(); ctx.restore(); });
+  // вспышка в точке касания
+  { const age=performance.now()-touchFlash; if(age<700){ const t=tipPos(), a=1-age/700, px=X(t.z), py=Y(t.x/2);
+      ctx.strokeStyle=`rgba(255,230,80,${a})`; ctx.lineWidth=2;
+      for(let k=0;k<8;k++){ const an=k*Math.PI/4, r1=6+age/40, r2=r1+8; ctx.beginPath(); ctx.moveTo(px+Math.cos(an)*r1,py+Math.sin(an)*r1); ctx.lineTo(px+Math.cos(an)*r2,py+Math.sin(an)*r2); ctx.stroke(); }
+      ctx.fillStyle=`rgba(255,230,80,${a})`; ctx.font='bold 13px Segoe UI'; ctx.fillText('КАСАНИЕ',px+14,py+26); ctx.lineWidth=1; } }
+  // инфо
+  ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(8,8,250,70);
+  ctx.fillStyle='#fff'; ctx.font='14px Consolas';
+  const p=progPos();
+  ctx.fillText(`X ${f3(dx(p.x)).padStart(9)}   T${S.tool}${S.offNo}`,16,28);
+  ctx.fillText(`Z ${f3(p.z).padStart(9)}   S${Math.round(curRPM())}`,16,46);
+  ctx.fillStyle='#ccc'; ctx.font='11px Segoe UI'; ctx.fillText(toolTitle(TOOLS[S.tool-1]).slice(0,44),16,66);
+  // масштаб
+  ctx.fillStyle='#ddd'; ctx.fillRect(W-120,H-20,10*sc,3); ctx.font='11px Segoe UI'; ctx.fillText('10 мм',W-120,H-26);
+  ctx.fillText('вид сверху · X+ вниз (к оператору)',12,H-10);
+  { const age=performance.now()-bindFlash; if(age<2200){ const a=1-age/2200;
+      ctx.strokeStyle=`rgba(80,255,110,${a})`; ctx.lineWidth=3; ctx.setLineDash([8,5]);
+      ctx.beginPath(); ctx.moveTo(X(bindFace),Y(-stock.D/2-12)); ctx.lineTo(X(bindFace),Y(stock.D/2+12)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X(-stock.L),Y(0)); ctx.lineTo(X(bindFace+15),Y(0)); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+      ctx.fillStyle=`rgba(20,120,40,${0.85*a})`; ctx.fillRect(W/2-150,46,300,28);
+      ctx.fillStyle=`rgba(255,255,255,${a})`; ctx.font='bold 14px Segoe UI'; ctx.textAlign='center'; ctx.fillText('ПРИВЯЗКА ВЫПОЛНЕНА  ·  Z0 — торец, X0 — ось',W/2,65); ctx.textAlign='left'; } }
+  if(S.estop||S.alarm){ ctx.fillStyle='rgba(200,0,0,.8)'; ctx.fillRect(W/2-170,12,340,26); ctx.fillStyle='#fff'; ctx.font='bold 14px Segoe UI'; ctx.textAlign='center'; ctx.fillText(S.estop?'АВАРИЙНЫЙ СТОП':'АВАРИЯ — см. экран ЧПУ, RESET',W/2,30); ctx.textAlign='left'; }
+  if(!S.power){ ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(0,0,W,H); }
+}
+function drawCyl(x1,x2,R,col){
+  const g=ctx.createLinearGradient(0,Y(-R),0,Y(R)); g.addColorStop(0,'#8f8a7e'); g.addColorStop(.35,'#f4f1e8'); g.addColorStop(1,'#77736a');
+  ctx.fillStyle=g; ctx.fillRect(x1,Y(-R),x2-x1,2*R*view.sc);
+}
+function drawCoolant(){
+  const t=tipPos(); const nx=X(t.z+30), ny=Y(-40);
+  ctx.strokeStyle='#3b3fd0'; ctx.lineWidth=9; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(X(t.z+70),Y(-75)); ctx.quadraticCurveTo(X(t.z+45),Y(-70),nx,ny); ctx.stroke(); ctx.lineWidth=1; ctx.lineCap='butt';
+  ctx.strokeStyle='rgba(30,30,120,.9)'; for(let k=0;k<8;k++){ const u=k/8; ctx.beginPath(); ctx.arc(X(t.z+70)+(nx-X(t.z+70))*u, Y(-75)+(ny-Y(-75))*u+3*u, 4,0,Math.PI*2); ctx.stroke(); }
+  if(S.coolant&&S.power){
+    ctx.strokeStyle='rgba(120,190,255,.55)'; ctx.lineWidth=3;
+    for(let k=0;k<4;k++){ ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(X(t.z+1)+Math.random()*8,Y(t.x/2)-2-Math.random()*6); ctx.stroke(); }
+    ctx.lineWidth=1;
+  }
+}
+function drawTurret(){
+  const sc=view.sc;
+  const cz=S.pos.z+TU, cr=S.pos.x/2+TV; // центр головки (мир)
+  ctx.save(); ctx.translate(X(cz),Y(cr));
+  const vis=S.toolVis; // плавающий индекс активного
+  // корпус
+  ctx.save(); ctx.rotate(-vis*Math.PI/2*0);
+  ctx.restore();
+  const N=NPOS();
+  if(N===4){ ctx.fillStyle='#24262a'; ctx.fillRect(-TB*sc,-TB*sc,2*TB*sc,2*TB*sc); ctx.fillStyle='#34373c'; ctx.fillRect(-(TB-4)*sc,-(TB-4)*sc,2*(TB-4)*sc,2*(TB-4)*sc); }
+  else { ctx.fillStyle='#24262a'; ctx.beginPath(); ctx.arc(0,0,(TB+6)*sc,0,7); ctx.fill(); ctx.fillStyle='#34373c'; ctx.beginPath(); ctx.arc(0,0,(TB+2)*sc,0,7); ctx.fill(); }
+  for(let k=0;k<N;k++){
+    const ang=(k-vis)*2*Math.PI/N; // 0 = рабочая позиция (к оси)
+    ctx.save(); ctx.rotate(-ang);
+    const tg=TOOLS[k].g; const tipU=-TU+tg.z, tipV=-TV+tg.x/2;
+    ctx.translate(tipU*sc,tipV*sc);
+    drawTool(TOOLS[k],sc,k);
+    ctx.restore();
+  }
+  // крышка и болты
+  ctx.fillStyle='#1d1f22'; ctx.beginPath(); ctx.arc(0,0,20*sc,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#555'; ctx.stroke();
+  // номера позиций (как наклейки ① ② ③ ④ на резцедержке)
+  for(let k=0;k<N;k++){
+    const ang=(k-vis)*2*Math.PI/N, t=TOOLS[k], sh=toolShank(t);
+    const lu=-TU+t.g.z+(sh[0]+sh[1])/2, lv=-TV+t.g.x/2+37;
+    const c=Math.cos(-ang), s=Math.sin(-ang);
+    const px=(lu*c-lv*s)*sc, py=(lu*s+lv*c)*sc, R=Math.max(7,4.2*sc);
+    const act=(k===S.tool-1)&&!toolAnim;
+    ctx.fillStyle=act?'#ffd23f':'#f2f2f2'; ctx.beginPath(); ctx.arc(px,py,R,0,7); ctx.fill();
+    ctx.strokeStyle='#111'; ctx.lineWidth=Math.max(1,0.5*sc); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle='#111'; ctx.font=`bold ${Math.round(R*1.3)}px Segoe UI`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(k+1),px,py+0.5); ctx.textBaseline='alphabetic'; ctx.textAlign='left';
+  }
+  ctx.fillStyle='#ddd'; ctx.font=`bold ${Math.max(10,5*sc)}px Segoe UI`; ctx.textAlign='center'; ctx.fillText('T'+S.tool,0,4); ctx.textAlign='left';
+  ctx.restore();
+}
+// хвостовик державки: по Z — со смещением от вершины (вершина выступает за боковую сторону), по X — позади пластины
+function toolShank(t){
+  if(t.type==='thread'||t.type==='empty') return [-6,6];
+  const us=t.poly.map(p=>p[0]); const mir=(t.type==='turn'&&t.hand==='L')||(t.type==='groove'&&t.ref==='R');
+  if(t.type==='turn' && (t.kappa<75 || t.shape==='R')){ const c=(Math.min(...us)+Math.max(...us))/2; return [c-6,c+6]; }
+  if(t.type==='groove') return mir? [-12.3,-0.3] : [0.3,12.3];
+  return mir? [-14,-2] : [2,14];
+}
+function hull(pts){ // выпуклая оболочка (монотонная цепь)
+  const p=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]); if(p.length<3) return p;
+  const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]); const lo=[],up=[];
+  for(const q of p){ while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0) lo.pop(); lo.push(q); }
+  for(let i=p.length-1;i>=0;i--){ const q=p[i]; while(up.length>1&&cr(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); }
+  return lo.slice(0,-1).concat(up.slice(0,-1));
+}
+// державка: хвостовик начинается ЗА пластиной, головка сужается к пластине и не доходит до вершины
+function holderPolys(t){
+  const sh=toolShank(t), vs=t.poly.map(p=>p[1]), vmax=Math.max(...vs);
+  const v0= t.type==='groove'? t.depth+0.5 : vmax+(t.type==='thread'?3:2.5);
+  const shank=[[sh[0],v0],[sh[1],v0],[sh[1],70],[sh[0],70]];
+  const n=t.poly.length, cu=t.poly.reduce((a,p)=>a+p[0],0)/n, cv=t.poly.reduce((a,p)=>a+p[1],0)/n;
+  const md=Math.max(...t.poly.map(p=>Math.hypot(p[0],p[1])));
+  const far=t.poly.filter(p=>Math.hypot(p[0],p[1])>0.55*md).map(p=>[cu+(p[0]-cu)*0.82, cv+(p[1]-cv)*0.82]);
+  const head=hull(far.concat([[sh[0],v0+0.01],[sh[1],v0+0.01]]));
+  return {shank,head,v0};
+}
+function drawTool(t,sc,k){
+  const P=(pts,fill,stroke)=>{ ctx.beginPath(); pts.forEach(([u,v],i)=>i?ctx.lineTo(u*sc,v*sc):ctx.moveTo(u*sc,v*sc)); ctx.closePath(); ctx.fillStyle=fill; ctx.fill(); if(stroke){ctx.strokeStyle=stroke;ctx.stroke();} };
+  if(t.type==='empty'){ P([[-7,20],[7,20],[7,70],[-7,70]],'rgba(0,0,0,.25)','#555'); return; }
+  const sh=toolShank(t), hp=holderPolys(t);
+  P(hp.shank,'#3d4045','#111');
+  P(hp.head,'#4a4e54','#111');
+  ctx.fillStyle='#16171a'; [28,44].forEach(v=>{ ctx.beginPath(); ctx.arc((sh[0]+sh[1])/2*sc,v*sc,3.5*sc,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#666'; ctx.stroke(); });
+  P(t.poly,'#d4bb4f','#111');
+  if(t.type==='turn'){ const n=t.poly.length, cu=t.poly.reduce((a,p)=>a+p[0],0)/n, cv=t.poly.reduce((a,p)=>a+p[1],0)/n; ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(cu*sc,cv*sc,1.4*sc,0,7); ctx.fill(); }
+}
+function updChips(dt){
+  for(const c of chips){ c.z+=c.vx*dt*0.3; c.r+=c.vy*dt*0.3; c.vy+=60*dt; c.life-=dt; c.rot+=dt*8; }
+  while(chips.length&&chips[0].life<=0) chips.shift();
+  if(chips.length>300) chips.splice(0,chips.length-300);
+}
+// масштаб колесом мыши — относительно торца патрона, патрон на экране не сдвигается
+function zoomView(f){ const ax=X(-stock.L), ay=Y(0); view.ox=ax-(ax-view.ox)*f; view.oy=ay-(ay-view.oy)*f; view.sc*=f; }
+// вид станка неподвижный: колесо мыши не масштабирует (страница просто прокручивается)
+/* ---- станина, каретка (продольные салазки), поперечные салазки ---- */
+// резцедержка: центр головки = базовая точка + (TU по Z, TV по радиусу); корпус ±TB.
+// Вершина резца выступает за корпус на TV−TB ≈ 29 мм — головка не задевает заготовку даже при подрезке до центра
+const TU=21, TV=56, TB=27;
+// поперечные салазки: не выходят вперёд за корпус резцедержки, чтобы не задевать заготовку
+const XS_HALF=33, XS_TOP=24, XS_BOT=44;
+const CAR_HALF=44, CAR_R1=44, CAR_R2=150; // каретка: ±44 мм по Z от центра головки, по X от r=44 (дальше Ø80 заготовки) до r=150
+function slab(z1,r1,z2,r2,fill,edge,label){
+  const x=X(z1), y=Y(r1), w=(z2-z1)*view.sc, h=(r2-r1)*view.sc;
+  const g=ctx.createLinearGradient(x,y,x+w,y+h); g.addColorStop(0,fill[0]); g.addColorStop(1,fill[1]);
+  ctx.fillStyle=g; ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle=edge; ctx.lineWidth=2.5; ctx.strokeRect(x+1.5,y+1.5,w-3,h-3);
+  ctx.strokeStyle='rgba(255,255,255,.22)'; ctx.lineWidth=1; ctx.strokeRect(x+5,y+5,w-10,h-10);
+  if(label){ ctx.fillStyle='rgba(255,255,255,.75)'; ctx.font=`bold ${Math.max(9,2.6*view.sc)}px Segoe UI`; ctx.fillText(label,x+8,y+h-8); }
+}
+function drawBed(){
+  const sc=view.sc, zA=-stock.L-95, zB=S.par.P01+TU+CAR_HALF+20;
+  // станина и две направляющие вдоль Z
+  ctx.fillStyle='rgba(70,72,78,.55)'; ctx.fillRect(X(zA),Y(40),(zB-zA)*sc,(CAR_R2-30)*sc);
+  ctx.fillStyle='#9aa1ab'; [52,128].forEach(r=>{ ctx.fillRect(X(zA),Y(r),(zB-zA)*sc,7*sc); ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(X(zA),Y(r),(zB-zA)*sc,1.5); ctx.fillStyle='#9aa1ab'; });
+  // ходовой винт Z
+  ctx.fillStyle='#c7cbd1'; ctx.fillRect(X(zA),Y(142),(zB-zA)*sc,3*sc);
+  ctx.fillStyle='rgba(0,0,0,.3)'; for(let z=zA;z<zB;z+=4) ctx.fillRect(X(z),Y(142),1,3*sc);
+  // упоры хода каретки (Z) — по параметрам P01/P02
+  const stop=(z,lbl)=>{ ctx.fillStyle='#c0392b'; ctx.fillRect(X(z)-4,Y(50),8,(CAR_R2-50)*sc*0.65); ctx.fillStyle='#fff'; ctx.font='10px Segoe UI'; ctx.save(); ctx.translate(X(z)+4,Y(56)); ctx.fillText(lbl,2,0); ctx.restore(); };
+  stop(S.par.P01+TU+CAR_HALF,'упор Z+');
+  const zm=S.par.P02+TU-CAR_HALF; if(X(zm)>0) stop(zm,'упор Z−');
+}
+function drawSlides(){
+  const sc=view.sc, cz=S.pos.z+TU, cr=S.pos.x/2+TV;
+  // продольные салазки (каретка) — ездят только по Z
+  slab(cz-CAR_HALF,CAR_R1,cz+CAR_HALF,CAR_R2,['#6a7380','#4a525c'],'#1f2328','ПРОДОЛЬНЫЕ САЛАЗКИ  Z');
+  // направляющие «ласточкин хвост» поперечных салазок (вдоль X)
+  ctx.fillStyle='#a9b1bb'; [cz-34,cz+31].forEach(z=>{ ctx.fillRect(X(z),Y(CAR_R1+3),3*sc,(CAR_R2-CAR_R1-6)*sc); });
+  // ход поперечных салазок — метки упоров X (P03/P04)
+  ctx.fillStyle='#c0392b';
+  const rTop=Math.max(CAR_R1+2,S.par.P04/2+TV-XS_TOP), rBot=Math.min(CAR_R2-2,S.par.P03/2+TV+XS_BOT);
+  [cz-34,cz+31].forEach(z=>[rTop,rBot].forEach(r=>ctx.fillRect(X(z)-3,Y(r)-2,3*sc+6,4)));
+  // винт X
+  ctx.fillStyle='#c7cbd1'; ctx.fillRect(X(cz)-1.5*sc,Y(cr+44),3*sc,Math.max(0,(CAR_R2-cr-44))*sc);
+  ctx.fillStyle='rgba(0,0,0,.3)'; for(let r=cr+44;r<CAR_R2;r+=4) ctx.fillRect(X(cz)-1.5*sc,Y(r),3*sc,1);
+  // поперечные салазки — ездят по X вместе с резцедержкой
+  slab(cz-XS_HALF,cr-XS_TOP,cz+XS_HALF,cr+XS_BOT,['#7d8794','#58616c'],'#15181c','ПОПЕРЕЧНЫЕ  X');
+}
+
+/* =====================================================================
+   СПРАВКА
+   ===================================================================== */
+function buildHelp(){
+  $('#helpCard').innerHTML=`<span class="x" onclick="document.getElementById('help').classList.remove('show')">✕</span>
+  <h2>GSK928TCa — шпаргалка по симулятору</h2>
+  <div class="note">Коды и форматы взяты по серии GSK 928 (928TC/TE/TEa — общий язык программирования). Форматы циклов G71/G72/G74/G75 у разных версий прошивки могут отличаться — сверяйте с руководством, которое идёт со станком, и скажите, что поправить.</div>
+  <h3>Режимы (кнопки внизу экрана или на клавиатуре)</h3>
+  <table>
+  <tr><td>EDIT 编辑</td><td>Каталог программ. Клик — выбрать, двойной клик или 回车 — открыть. Набрать номер (например <code>12</code>) + 回车 — создать %012. 删除 два раза — удалить программу. В редакторе: 回车 — новый кадр с авто-номером N, 删除 — удалить символ (на пустом кадре — сам кадр), 改写 — вставка/замена, Esc — выход в каталог. Повторное нажатие клавиши с двумя буквами (например <code>M</code>) перебирает <code>M → H → =</code>.</td></tr>
+  <tr><td>JOG 手动</td><td>Ручной режим: −X/+X/−Z/+Z (держать), 快速/进给 — ускоренно/подача, 单步 — шаговый режим, 步长调整 — шаг 0.001…1 мм, 手脉 — маховичок. Маховичок (в пульте и под станком): переключатель ОСЬ (OFF/X/Z), переключатель цены щелчка 0.001 / 0.01 / 0.1 / 1.0 мм; крутите — каждый щелчок двигает суппорт ровно на это значение. Ход: каретка Z — упоры P01/P02, поперечные салазки X — P03/P04. Шпиндель ⟳/⟲/стоп, 冷却 — СОЖ, 换刀 — следующий резец. Можно набрать команду MDI (<code>M3 S800</code>, <code>T22</code>, <code>G01 X20 F50</code>) и нажать 回车.</td></tr>
+  <tr><td>AUTO 自动</td><td>Выполнение текущей программы: 循环起动 — пуск, 循环暂停 — пауза, 单段 — покадрово, 空运行 — холостой прогон без резания. Клик по кадру — начать с него. Вкладка ГРАФИК (вверху экрана) — путь резца: зелёный — подача, красный пунктир — G00; при 空运行 открывается сама. Скорость показа — «◀ медленнее / быстрее ▶» вверху страницы; реальная скорость станка — кнопки 进给倍率增/减 (F%) и 快速倍率增/减 (G00%).</td></tr>
+  <tr><td>PAR 参数</td><td>Параметры: пределы, точки возврата, скорости. Выбрать строку, набрать число, 回车.</td></tr>
+  <tr><td>OFT 刀补</td><td>Коррекция инструмента 01–16. Привязка как на станке: подведите резец к центру торца, перейдите в OFT, выберите строку этого резца и впишите в X и Z числа «Касание (маш.)» (число + 输入) — или просто нажмите 输入 без числа, запишутся оба. Эта точка станет X0 Z0 для резца. Ещё можно: <code>X…</code>/<code>Z…</code> + 输入 — «резец сейчас на X…/Z…» (пробная проточка); <code>U</code>/<code>W</code> — добавить к корректору. Кнопка «АВТО ПРИВЯЗКА» у станка делает это для всех резцов сразу. Ручная привязка в JOG (кнопки на экране и под станком): «X/Z маш.=0» — обнулить машинные координаты в этой точке; коснулись торца, отвели по X — «Z дет.=0»; коснулись диаметра, отвели по Z — набрать <code>X11</code> (радиус) + 输入 или «X дет.=0». X — в радиусах (параметр P18: 1 — радиус, 0 — диаметр).</td></tr>
+  <tr><td>DGN 诊断</td><td>Состояние входов/выходов.</td></tr>
+  </table>
+  <h3>Формат программы</h3>
+  <p>Программа <code>%000…%254</code>, кадры <code>N0000…N9999</code> (шаг 10). X — диаметр, Z — по оси (Z0 — торец детали, минус — к патрону). U/W — приращения. Комментарии в скобках <code>( )</code>. T — <code>T11</code>: 1-й резец, 1-й корректор (можно <code>T0101</code>).</p>
+  <h3>G-коды</h3>
+  <table>
+  <tr><td>G00 X Z</td><td>Ускоренное перемещение</td></tr>
+  <tr><td>G01 X Z F</td><td>Линейная интерполяция с подачей F</td></tr>
+  <tr><td>G02/G03 X Z R  (или I K)</td><td>Дуга по / против часовой. I, K — центр относительно начала (I — радиусом)</td></tr>
+  <tr><td>G04 D</td><td>Пауза D секунд (или P — мс)</td></tr>
+  <tr><td>G26 / G27 / G29</td><td>Возврат в точку программы по X и Z / только X / только Z (P06, P05)</td></tr>
+  <tr><td>G28</td><td>Возврат в ноль станка (G28 X0 — только X, G28 Z0 — только Z)</td></tr>
+  <tr><td>G33 Z P</td><td>Нарезание резьбы, P — шаг, мм</td></tr>
+  <tr><td>G50 X Z</td><td>Установка системы координат (текущая точка получает X Z)</td></tr>
+  <tr><td>G71 I K L F</td><td>Черновой цикл продольного точения. I — глубина за проход (на сторону), K — припуск по X, L — сколько следующих кадров описывают контур. После черновых проходов кадры контура выполняются как чистовой проход.</td></tr>
+  <tr><td>G72 I K L F</td><td>Черновой цикл торцевой обработки (проходы по Z)</td></tr>
+  <tr><td>G74 Z I F</td><td>Глубокое сверление/торцевая канавка с отскоком, I — шаг</td></tr>
+  <tr><td>G75 X I F</td><td>Прорезка канавки с отскоком, I — шаг (на сторону)</td></tr>
+  <tr><td>G90 X Z (R) F</td><td>Цикл продольного точения (R — конус)</td></tr>
+  <tr><td>G92 X Z P (R)</td><td>Цикл нарезания резьбы, P — шаг</td></tr>
+  <tr><td>G94 X Z F</td><td>Цикл подрезки торца</td></tr>
+  <tr><td>G96 S / G97</td><td>Постоянная скорость резания (м/мин) / отмена</td></tr>
+  <tr><td>G98 / G99</td><td>Подача мм/мин / мм/об</td></tr>
+  <tr><td>G22 L … G80</td><td>Повторить участок программы L раз</td></tr>
+  <tr><td class="r">G05, G6.2, G7.2, G32, G73, G76</td><td>Есть в GSK928, в симуляторе пока выдают сообщение «не реализовано»</td></tr>
+  </table>
+  <h3>M-коды</h3>
+  <table>
+  <tr><td>M03 / M04 / M05</td><td>Шпиндель по часовой / против / стоп</td></tr>
+  <tr><td>M08 / M09</td><td>СОЖ вкл / выкл</td></tr>
+  <tr><td>M10 / M11</td><td>Патрон зажать / разжать</td></tr>
+  <tr><td>M00</td><td>Пауза программы (продолжить — 循环起动)</td></tr>
+  <tr><td>M02 / M30</td><td>Конец программы</td></tr>
+  <tr><td>M20</td><td>Конец и повтор программы (счётчик деталей)</td></tr>
+  <tr><td>M97 P</td><td>Переход к кадру N=P</td></tr>
+  <tr><td>M98 P L / M99</td><td>Вызов подпрограммы с кадра N=P L раз / возврат</td></tr>
+  <tr><td>M12/M13, M21–M24, M32/M33, M41–M44</td><td>Задняя бабка, пользовательские выходы, смазка, диапазоны — принимаются без действия</td></tr>
+  </table>
+  <h3>Резцы в головке</h3>
+  <table>${TOOLS.slice(0,NPOS()).map((t,i)=>`<tr><td>T${i+1}</td><td>${esc(toolTitle(t))}</td></tr>`).join('')}</table>
+  <p>Поменять резцы и их параметры — кнопка «🔧 Резцы» под станком.</p>
+  <h3>Аварии, которые ловит симулятор</h3>
+  <p>Резание при стоящем шпинделе, врезание на G00, слишком большая глубина за проход, столкновение с патроном, выход за программные пределы, ошибки в кадре.</p>
+  <p>Клавиатура ПК: буквы/цифры, стрелки, Enter, Esc, Delete, Backspace, Insert (改写), F1–F6 — режимы.</p>`;
+}
+
+/* =====================================================================
+   Панель управления симулятором
+   ===================================================================== */
+$('#newStock').onclick=()=>{ newStock($('#stD').value,$('#stL').value); fitView(); info('Установлена новая заготовка'); };
+/* ---------- Авто привязка ---------- */
+let bindFlash=0, bindFace=0;
+function autoBind(){
+  if(!S.power) return;
+  if(run||toolAnim){ info('Авто привязка: сначала остановите программу (RESET)'); return; }
+  if(S.estop||S.alarm){ info('Авто привязка: сначала сбросьте аварию (RESET)'); return; }
+  // торец — самый правый срез заготовки, где ещё есть материал
+  let k=-1; for(let i=stock.n-1;i>=0;i--) if(stock.o[i]>0.001){ k=i; break; }
+  const zFace= k>=0 ? zAt(k)+DZ/2 : 0;
+  S.w={x:0,z:0}; bindFace=zFace;
+  // как будто каждым резцом коснулись центра торца: корректор = машинная координата суппорта в этот момент
+  const r=MR();
+  for(let i=1;i<=NPOS();i++){ const t=TOOLS[i-1]; S.off[i]= t.type==='empty'? {x:0,z:0} : {x:-t.g.x-r.x, z:zFace-t.g.z-r.z}; }
+  save(); bindFlash=performance.now(); tickSound();
+  info(`Авто привязка выполнена: корректоры 01–${pad(NPOS(),2)} записаны, Z0 = торец заготовки, X0 = ось`);
+  renderNow();
+}
+$('#autoBind').onclick=autoBind;
+/* ---------- Сброс станка (не путать с RESET пульта) ---------- */
+$('#machReset').onclick=()=>{
+  run=null; jogHold=null; pendingJog=null; toolAnim=null;
+  S.spindle=0; S.coolant=false; S.alarm=''; S.toolVis=S.tool-1;
+  newStock($('#stD').value,$('#stL').value);   // новая заготовка тех же размеров
+  chips.length=0; trace.length=0; falling=null;
+  const o=curOff(), r=MR();                       // суппорт — в точку возврата программы (P06/P05)
+  S.pos={x:S.par.P06+o.x+S.w.x+r.x, z:S.par.P05+o.z+S.w.z+r.z};
+  checkLimits(); S.alarm= S.estop? 'Аварийный стоп (E-STOP). Отожмите кнопку и нажмите RESET' : '';
+  tickSound(); info('Станок сброшен: новая заготовка, суппорт в исходной точке. Программы и корректоры не тронуты');
+  renderNow();
+};
+document.querySelectorAll('.zbox [data-z]').forEach(b=>b.addEventListener('click',()=>{ if(!S.power) return; doZero(b.dataset.z); renderNow(); }));
+
+/* ---------- Переключатель скорости шпинделя (у патрона) ---------- */
+const SW_POS=[0,300,700,1200,2000];
+const swAngOf=i=>-110+220*i/(SW_POS.length-1);
+{ const sw=$('#spdSw'), dial=sw.querySelector('.sw-dial');
+  SW_POS.forEach((v,i)=>{ const a=swAngOf(i)*Math.PI/180; const l=document.createElement('span'); l.className='sw-lb'; l.dataset.i=i;
+    l.textContent= v===0?'0':v; l.style.left=(48+36*Math.sin(a))+'px'; l.style.top=(48-36*Math.cos(a))+'px'; dial.appendChild(l); });
+  sw.addEventListener('click',e=>{
+    if(!S.power) return;
+    let i=SW_POS.findIndex(v=>v>=S.Sset); if(i<0) i=SW_POS.length-1;
+    const cur= SW_POS[i]===S.Sset? i : i-1;
+    const nx=(Math.max(cur,0)+1)%SW_POS.length;
+    S.Sset=Math.min(SW_POS[nx],S.par.P12); tickSound();
+    info(nx===0?'Переключатель оборотов: 0 — шпиндель не крутится':`Переключатель оборотов: S${S.Sset} об/мин`);
+    updSpdSw(); renderNow(); });
+}
+function updSpdSw(){
+  let best=0; SW_POS.forEach((v,i)=>{ if(Math.abs(v-S.Sset)<Math.abs(SW_POS[best]-S.Sset)) best=i; });
+  $('#spdSw .sw-lever').style.transform=`rotate(${swAngOf(best)}deg)`;
+  document.querySelectorAll('#spdSw .sw-lb').forEach(l=>l.classList.toggle('on',+l.dataset.i===best));
+}
+
+const SPEEDS=[0.1,0.25,0.5,1,2,3,5,10,20];
+const spdTxt=v=>({0.1:'⅒×',0.25:'¼×',0.5:'½×'})[v]||(v+'×');
+function setSpeed(v){ simSpeed=v; $('#spdLbl').textContent=spdTxt(v); info(`Скорость показа ${spdTxt(v)}${v===1?' (как на станке)':v<1?' (медленнее станка)':' (быстрее станка)'}`); }
+$('#spdDn').onclick=()=>setSpeed(SPEEDS[Math.max(0,SPEEDS.indexOf(simSpeed)-1)]);
+$('#spdUp').onclick=()=>setSpeed(SPEEDS[Math.min(SPEEDS.length-1,SPEEDS.indexOf(simSpeed)+1)]);
+$('#clrTrace').onclick=()=>trace.length=0;
+$('#langBtn').onclick=()=>{ S.lang=S.lang==='ru'?'cn':'ru'; buildKeys(); saveSoon(); };
+$('#helpBtn').onclick=()=>{ buildHelp(); $('#help').classList.add('show'); };
+
+/* =====================================================================
+   НАСТРОЙКА РЕЗЦОВ
+   ===================================================================== */
+const tdlg=$('#tdlg'), tcard=$('#tdlgCard');
+function toolSVG(t){
+  const bg='<rect x="-20" y="-9" width="40" height="9" fill="#e9e4d6"/><line x1="-20" y1="0" x2="20" y2="0" stroke="#777" stroke-width=".2"/>'+
+    '<text x="-19" y="-5" font-size="2.6" fill="#555">заготовка</text><text x="-19" y="-1.4" font-size="2.2" fill="#777">← к патрону (−Z)</text>';
+  if(t.type==='empty') return `<svg viewBox="-20 -9 40 38">${bg}<text x="-8" y="14" font-size="3.5" fill="#bbb">пусто</text></svg>`;
+  const hp=holderPolys(t), J=a=>a.map(p=>p.join(',')).join(' ');
+  const pts=J(t.poly);
+  return `<svg viewBox="-20 -9 40 38">${bg}
+    <polygon points="${J(hp.shank)}" fill="#3d4045" stroke="#111" stroke-width=".3"/>
+    <polygon points="${J(hp.head)}" fill="#4a4e54" stroke="#111" stroke-width=".3"/>
+    <polygon points="${pts}" fill="#d4bb4f" stroke="#111" stroke-width=".3"/>
+    <circle cx="0" cy="0" r=".7" fill="#e33"/><text x="1.2" y="2.6" font-size="2.3" fill="#fff">вершина</text></svg>`;
+}
+function toolInfo(t){
+  if(t.type==='turn'){
+    if(t.shape==='R') return `Круглая пластина Ø${t.L} (R${t.L/2}): точит радиусные канавки, сферы и плавные переходы, режет в обе стороны. Прямой уступ и острый угол ей не сделать. Вершина (точка привязки) — нижняя точка круга.`;
+    const beta=180-t.kappa-t.eps;
+    const s=[`Пластина: <b>${SHAPES[t.shape].ru}</b>, радиус при вершине r=${t.rn}. Главный угол в плане κ=${t.kappa}°, задний угол кромки β = 180 − κ − ε = <b>${beta.toFixed(1)}°</b>.`];
+    s.push(t.kappa>=90? 'Может точить прямой уступ 90° и подрезать торец к центру.' : `Уступ получится под углом ${t.kappa}°, прямой уступ этим резцом не сделать.`);
+    s.push(`Копирование «на подъём» (к торцу) — не круче ≈${beta.toFixed(0)}°, иначе пластина врежется задней кромкой.`);
+    if(t.hand==='L') s.push('Левое исполнение: режет при движении от патрона (+Z).');
+    return s.join(' ');
+  }
+  if(t.type==='groove') return `${t.kind==='part'?'Отрезная':'Канавочная'} пластина: ширина реза ${t.w} мм${t.full?`, полный радиус R${t.w/2} (канавка с круглым дном)`:', плоское дно'}, макс. глубина ${t.depth} мм. Точка привязки — левый угол (со стороны патрона): канавка займёт Z от вершины до +${t.w} мм.`;
+  if(t.type==='thread') return `Профиль ${t.alpha}°${t.flat>0.1?`, срез вершины ${t.flat.toFixed(2)} мм`:''}. ${t.pfix?`<b>Полный профиль — только шаг ${t.pfix}</b> (вершина и впадина резьбы получаются сразу правильные).`:`<b>Частичный профиль — шаги ${t.pmin}–${t.pmax}</b>.`} Шаг задаётся в программе (G92 … P1.5); если шаг не подходит к пластине — будет авария.`;
+  return 'Позиция пустая. Если вызвать её в программе (T..), резать будет нечем.';
+}
+function renderToolDlg(){
+  const N=NPOS();
+  const fld=(l,h)=>`<label>${l}${h}</label>`;
+  const inp=(k,v,tp)=>`<input data-k="${k}" type="${tp||'number'}" step="any" value="${esc(String(v))}">`;
+  const sel=(k,v,o)=>`<select data-k="${k}">${Object.entries(o).map(([a,b])=>`<option value="${a}" ${v===a?'selected':''}>${b}</option>`).join('')}</select>`;
+  let h=`<span class="x" data-close="1">✕</span><h2>Настройка резцов — револьверная головка на ${N} поз.</h2>
+  <div class="note">Резец = <b>державка</b> (форма, угол в плане) + <b>сменная пластина</b>. Сначала тип, потом державка — в списке пластин только те, что встают в её гнездо (ромб 80°/55°/35°, треугольник, квадрат, тригон, круглая; канавочные и отрезные по ширине; резьбовые 16ER/16EL — частичный профиль на диапазон шагов или полный профиль под один шаг: метрическая, трубная/Уитворт, UN, трапеция, ACME).
+  <b>Вылет X/Z</b> — где реально стоит вершина. Если его поменять, нужна привязка (OFT) или «Вылет → корректор». Число позиций — параметр P13.</div><div class="tgrid">`;
+  const opts=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');
+  for(let i=0;i<N;i++){ const t=TOOLS[i]; const kind=t.kind||'empty';
+    const hl= kind==='empty'?[]: HOLDERS.filter(H=>H.type===kind).map(H=>[H.id,`${H.id} — ${H.ru}`]);
+    const il= kind==='empty'?[]: INSERTS.filter(I=>I.seat===t.H.seat).map(I=>[I.id,`${I.id} — ${insDesc(I,t.H)}`]);
+    h+=`<div class="tcard ${S.tool===i+1?'act':''}" data-i="${i}">
+      <div class="thead"><b>T${i+1}</b>${S.tool===i+1?'<span class="badge">в работе</span>':''}<span style="margin-left:auto;font-size:12px;color:#555">${esc(kind==='empty'?'':t.name+' + '+t.insert)}</span></div>
+      <div class="tbody"><div class="prev">${toolSVG(t)}</div><div class="flds" style="grid-template-columns:1fr">
+        ${fld('Тип резца',`<select data-k="kind">${opts(Object.entries(TYPE_RU),kind)}</select>`)}
+        ${kind!=='empty'? fld('Державка (форма)',`<select data-k="holder">${opts(hl,t.holder)}</select>`)+fld('Сменная пластина',`<select data-k="ins">${opts(il,t.ins)}</select>`) : ''}
+        ${kind!=='empty'? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px">${fld('Вылет X (на диаметр), мм',inp('gx',t.g.x))+fld('Вылет Z, мм',inp('gz',t.g.z))}</div>`:''}
+      </div></div>
+      <div class="tfoot">${t.type!=='empty'?`<button class="b" data-act="tooff">Вылет → корректор ${pad(i+1,2)}</button>`:''}
+        <select data-k="swap"><option value="">Поменять местами с…</option>${Array.from({length:N},(_,j)=>j===i?'':`<option value="${j}">T${j+1} (${esc(TOOLS[j].type==='empty'?'пусто':TOOLS[j].name)})</option>`).join('')}</select></div>
+      <div class="tinfo">${toolInfo(t)}</div></div>`;
+  }
+  h+=`</div><div style="margin-top:10px;display:flex;gap:8px"><button class="b" data-act="defaults">Резцы по умолчанию</button><button class="b" data-close="1">Готово</button></div>`;
+  const sc=tcard.scrollTop; tcard.innerHTML=h; tcard.scrollTop=sc;
+}
+function toolsChanged(){ TOOLS.forEach(buildTool); save(); renderToolDlg(); buildHelp(); renderNow(); }
+tcard.addEventListener('change',e=>{
+  const el=e.target, k=el.dataset.k, card=el.closest('[data-i]'); if(!k||!card) return;
+  const i=+card.dataset.i; let t=TOOLS[i]; const v=el.value;
+  if(k==='swap'){ if(v==='') return; const j=+v; [TOOLS[i],TOOLS[j]]=[TOOLS[j],TOOLS[i]]; [S.off[i+1],S.off[j+1]]=[S.off[j+1],S.off[i+1]]; info(`Резцы T${i+1} и T${j+1} переставлены (корректоры тоже)`); }
+  else if(k==='kind'){ TOOLS[i]=normTool({holder: v==='empty'?null:KIND_DEF[v], g:t.g}); info(`T${i+1}: ${TYPE_RU[v]}`); }
+  else if(k==='holder'){ TOOLS[i]=normTool({holder:v, ins:t.ins, g:t.g}); info(`T${i+1}: державка ${v}, пластина ${TOOLS[i].insert}`); }
+  else if(k==='ins'){ TOOLS[i]=normTool({holder:t.holder, ins:v, g:t.g}); info(`T${i+1}: поставлена пластина ${v}`); }
+  else if(k==='gx'){ TOOLS[i]=normTool({holder:t.holder, ins:t.ins, g:{x:+v||0,z:t.g.z}}); }
+  else if(k==='gz'){ TOOLS[i]=normTool({holder:t.holder, ins:t.ins, g:{x:t.g.x,z:+v||0}}); }
+  toolsChanged();
+});
+tcard.addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){ tdlg.classList.remove('show'); return; }
+  const a=e.target.closest('[data-act]'); if(!a) return;
+  if(a.dataset.act==='tooff'){ const i=+a.closest('[data-i]').dataset.i; S.off[i+1]={x:-TOOLS[i].g.x-MR().x,z:-TOOLS[i].g.z-MR().z}; info(`Корректор ${pad(i+1,2)} записан по вылету резца T${i+1}`); save(); renderNow(); a.textContent='✔ записано'; }
+  if(a.dataset.act==='defaults' && confirm('Поставить резцы по умолчанию?')){ TOOLS=defaultTools(); toolsChanged(); }
+});
+tdlg.addEventListener('click',e=>{ if(e.target===tdlg) tdlg.classList.remove('show'); });
+$('#toolsBtn').onclick=()=>{ renderToolDlg(); tdlg.classList.add('show'); };
+$('#help').addEventListener('click',e=>{ if(e.target.id==='help') $('#help').classList.remove('show'); });
+$('#expBtn').onclick=()=>{
+  const txt=progNames().map(n=>`%${n}\n${S.progs[n].join('\n')}`).join('\n\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'})); a.download='gsk928_programs.txt'; a.click();
+};
+$('#impBtn').onclick=()=>$('#impFile').click();
+$('#impFile').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    let cur=null, n=0;
+    t.split(/\r?\n/).forEach(l=>{ const m=/^\s*[%O](\d{1,3})\s*$/i.exec(l); if(m){ cur=pad(+m[1],3); S.progs[cur]=[]; n++; } else if(cur && l.trim()) S.progs[cur].push(l.trim()); });
+    if(!n){ const name=pad(Math.min(254,progNames().length),3); S.progs[name]=t.split(/\r?\n/).filter(l=>l.trim()); n=1; }
+    Object.keys(S.progs).forEach(k=>{ if(!S.progs[k].length) S.progs[k]=['N0000 ']; });
+    info(`Импортировано программ: ${n}`); save(); renderNow(); e.target.value='';
+  });
+};
+$('#factory').onclick=()=>{ if(confirm('Вернуть демо-программы, параметры и корректоры по умолчанию? Ваши программы будут удалены.')){ try{localStorage.removeItem(LS_KEY);}catch(e){} TOOLS=defaultTools(); load(); newStock(30,50); fitView(); buildKeys(); } };
+
+/* ---------- старт ---------- */
+load();
+newStock(30,50);
+buildKeys(); buildHelp(); updMPG();
+layout();
+resize(); fitView();
+/* ---------- Виды и подгонка под окно ---------- */
+function layout(){
+  const cab=$('#cab'), mach=$('#mach'), v=S.viewMode;
+  const W=document.documentElement.clientWidth, H=window.innerHeight-$('#topbar').offsetHeight;
+  cab.style.display=''; cab.style.zoom=1;
+  const cw=cab.offsetWidth, ch=cab.offsetHeight;
+  cab.style.display= v==='machine'?'none':''; mach.style.display= v==='panel'?'none':'';
+  let z=1;
+  if(v==='panel'){ const zw=(W-40)/cw, zh=(H-36)/ch;
+    // на низком экране (телефон горизонтально) — по ширине, крупнее, страница прокручивается
+    z= zh<0.62 ? Math.min(zw,1.15) : Math.min(zw,zh); }
+  else if(v==='both'){
+    const zs=Math.min(1,(H-36)/ch);               // рядом, по высоте окна
+    if(W-48-cw*zs>=520) z=zs; else z=Math.min(1,(W-40)/cw); // иначе — друг под другом
+  }
+  z=Math.max(0.35,z); cab.style.zoom=z;
+  // минимум 330 px — чтобы кнопки слева (обороты, сброс, авто привязка) не налезали друг на друга
+  if(v==='machine'){ mach.style.width=(W-40)+'px'; cv.style.height=Math.max(330,H-340)+'px'; }
+  else if(v==='both'){
+    const side=W-48-cw*z;
+    if(side>=520){ mach.style.width=side+'px'; cv.style.height=Math.max(330,Math.min(ch*z-290,H-340))+'px'; }
+    else { mach.style.width=Math.min(W-40,1000)+'px'; cv.style.height='520px'; }
+  }
+  [['vPanel','panel'],['vMach','machine'],['vBoth','both']].forEach(([id,m])=>$('#'+id).classList.toggle('on',v===m));
+}
+function setView(m){ S.viewMode=m; layout(); saveSoon(); }
+$('#vPanel').onclick=()=>setView('panel');
+$('#vMach').onclick=()=>setView('machine');
+$('#vBoth').onclick=()=>setView('both');
+window.addEventListener('resize',layout);
+window.addEventListener('orientationchange',()=>setTimeout(layout,250));
+$('#rotHintX').onclick=()=>{ $('#rotHint').classList.remove('show'); layout(); };
+{ let lw=0, lh=0; new ResizeObserver(()=>{ const w=cv.clientWidth, h=cv.clientHeight; if(w>0 && (Math.abs(w-lw)>2||Math.abs(h-lh)>2)){ lw=w; lh=h; resize(); fitView(); } }).observe(cv); }
+info('GSK928TCa готов. Режим EDIT — выберите программу. Справка — кнопка «Коды и управление»');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
